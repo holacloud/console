@@ -971,7 +971,25 @@
       }
     }
   </style>
-	<script defer src="https://umami.hola.cloud/script.js" data-website-id="c7ea1757-603f-40d9-bb29-fdfa5c828ec1"></script>
+  <script>
+    // Platform base domain, derived from this console's own host:
+    // console.<domain> -> <domain> (hola.cloud in production, a staging domain,
+    // or a local cloud). Any other host falls back to hola.cloud.
+    window.holaDomain = /^console\./.test(document.location.hostname)
+      ? document.location.hostname.slice('console.'.length)
+      : 'hola.cloud';
+    window.holaURL = function (sub) {
+      const port = document.location.port ? ':' + document.location.port : '';
+      return document.location.protocol + '//' + (sub ? sub + '.' : '') + window.holaDomain + port;
+    };
+    if (window.holaDomain === 'hola.cloud') {
+      const umami = document.createElement('script');
+      umami.defer = true;
+      umami.src = holaURL('umami') + '/script.js';
+      umami.dataset.websiteId = 'c7ea1757-603f-40d9-bb29-fdfa5c828ec1';
+      document.head.appendChild(umami);
+    }
+  </script>
 </head>
 <body>
   <div id="app">
@@ -987,7 +1005,7 @@
         Inicia sesión para sincronizar tus proyectos.
       </p>
       <div style="display: flex; justify-content: center;">
-        <a href="https://hola.cloud/auth/login" class="hc-button">Iniciar sesión</a>
+        <a :href="holaURL('') + '/auth/login'" class="hc-button">Iniciar sesión</a>
       </div>
     </div>
 
@@ -1085,7 +1103,7 @@
                     @click.stop="openCollection(database, collection)"
                   >
                     <img
-                      src="https://inceptiondb.hola.cloud/v2/img/icon-collection.svg"
+                      :src="holaURL('inceptiondb') + '/v2/img/icon-collection.svg'"
                       alt="Colección"
                       style="height: 16px; filter: invert(82%) saturate(120%);"
                     />
@@ -1327,10 +1345,10 @@
     }
 
     let base = '';
-    let baseprojects = 'https://projects.hola.cloud';
-    let baseinception = 'https://inceptiondb.hola.cloud';
-    let baselambdas = 'https://lambda.hola.cloud';
-    let basefiles = 'https://files.hola.cloud';
+    let baseprojects = holaURL('projects');
+    let baseinception = holaURL('inceptiondb');
+    let baselambdas = holaURL('lambda');
+    let basefiles = holaURL('files');
     if (localdev) {
       baseprojects = '/fakeapi/projectsapi';
       baseinception = '/fakeapi/inceptionapi';
@@ -1399,7 +1417,7 @@
           if (!this.project) {
             return 'about:blank';
           }
-          return 'https://instantlogs.hola.cloud/?embed&project=' + encodeURIComponent(this.project.id);
+          return holaURL('instantlogs') + '/?embed&project=' + encodeURIComponent(this.project.id);
         },
       },
       created() {
@@ -1812,11 +1830,11 @@
           }
           const projectParam = encodeURIComponent(this.project.id);
           const urls = [
-            'https://inceptiondb.hola.cloud/?embed&project=' + projectParam,
-            'https://lambda.hola.cloud/?embed&project=' + projectParam,
-            'https://config.hola.cloud/?embed&project=' + projectParam,
-            'https://files.hola.cloud/?embed&project=' + projectParam,
-            'https://projects.hola.cloud/?embed&project=' + projectParam,
+            holaURL('inceptiondb') + '/?embed&project=' + projectParam,
+            holaURL('lambda') + '/?embed&project=' + projectParam,
+            holaURL('config') + '/?embed&project=' + projectParam,
+            holaURL('files') + '/?embed&project=' + projectParam,
+            holaURL('projects') + '/?embed&project=' + projectParam,
           ];
           urls.forEach((url, index) => {
             if (this.tabs[index]) {
@@ -1835,7 +1853,7 @@
             return;
           }
           const url =
-            'https://lambda.hola.cloud/?embed&project=' +
+            holaURL('lambda') + '/?embed&project=' +
             encodeURIComponent(this.project_id) +
             '#/lambdas/' +
             lambda.id;
@@ -1860,7 +1878,7 @@
           }
           const bucketId = bucket && (bucket.id || bucket.name);
           const baseUrl =
-            'https://files.hola.cloud/?embed&project=' + encodeURIComponent(this.project_id);
+            holaURL('files') + '/?embed&project=' + encodeURIComponent(this.project_id);
           const url = bucketId ? baseUrl + '#/buckets/' + encodeURIComponent(bucketId) : baseUrl;
           const existingIndex = this.tabs.findIndex((tab) => tab.url === url);
           if (existingIndex >= 0) {
@@ -1885,7 +1903,7 @@
             return;
           }
           const url =
-            'https://inceptiondb.hola.cloud/?embed&project=' +
+            holaURL('inceptiondb') + '/?embed&project=' +
             encodeURIComponent(this.project_id) +
             '#/databases/' +
             database.id +
@@ -1937,6 +1955,7 @@
         },
       },
     });
+    app.config.globalProperties.holaURL = window.holaURL;
     app.use(router);
     router.isReady().then(() => {
       app.mount('#app');
