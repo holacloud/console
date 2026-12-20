@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <title>hola.cloud Console</title>
+  <title>Consola · hola.cloud</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <script>
     // Platform base domain, derived from this console's own host:
@@ -459,7 +459,7 @@
   <a slot="actions" id="hc-admin-link" class="hola-btn hola-btn--ghost hola-btn--sm" href="admin.html" style="display: none;">Administración</a>
   <div id="app" v-cloak>
     <div v-if="user === 'loading'" class="hola-loading hc-state" role="status">
-      <span class="hola-spinner">Validando sesión…</span>
+      <span class="hola-spinner">Comprobando la sesión…</span>
     </div>
 
     <div v-else-if="user === null" class="hc-state">
@@ -529,7 +529,7 @@
                 </button>
               </li>
             </ul>
-            <p class="hc-sidebar-empty" v-else>Sin buckets en este proyecto.</p>
+            <p class="hc-sidebar-empty" v-else>Sin buckets.</p>
           </section>
 
           <section v-if="project" aria-labelledby="sec-lambdas">
@@ -546,7 +546,7 @@
           </section>
 
           <div v-if="!projects.length && !loading.fetch" class="hola-empty" style="padding: 1.5rem;">
-            <h3 class="hola-empty__title">Sin proyectos todavía</h3>
+            <h3 class="hola-empty__title">Todavía no tienes proyectos</h3>
             <p class="hola-empty__text">Crea tu primer proyecto desde el panel derecho para habilitar la navegación.</p>
           </div>
         </div>
@@ -639,7 +639,7 @@
                 style="margin-bottom: var(--hola-space-5);"
               >
                 <div class="hola-card__body hola-form">
-                  <h3 style="margin: 0;">Crear un nuevo proyecto</h3>
+                  <h3 style="margin: 0;">Nuevo proyecto</h3>
                   <div class="hola-field">
                     <label class="hola-label" for="new-project-name">Nombre del proyecto</label>
                     <input
@@ -726,7 +726,7 @@
               </div>
               <div class="hc-log-panel" :class="{'is-collapsed': logsCollapsed}">
                 <div class="hc-log-panel__header">
-                  <span>Logs en vivo</span>
+                  <span>Logs en directo</span>
                   <div class="hc-log-panel__actions">
                     <span class="hola-badge hola-badge--mono hola-truncate" v-if="project">{{ project.id }}</span>
                     <button
@@ -819,11 +819,11 @@
           },
           createError: '',
           tabs: [
-            { icon: 'img/icon-db.png', name: 'InceptionDB', url: 'about:blank', hideClose: true },
+            { icon: 'img/icon-db.png', name: 'Bases de datos', url: 'about:blank', hideClose: true },
             { icon: 'img/icon-lambda.png', name: 'Lambdas', url: 'about:blank', hideClose: true },
             { icon: 'img/icon-config.png', name: 'Config', url: 'about:blank', hideClose: true },
             { icon: 'img/icon-files.png', name: 'Archivos', url: 'about:blank', hideClose: true },
-            { icon: 'img/icon-projects.png', name: 'Projects API', url: 'about:blank', hideClose: true },
+            { icon: 'img/icon-projects.png', name: 'Proyectos', url: 'about:blank', hideClose: true },
           ],
           tab: 0,
           project_id: '',
@@ -1399,7 +1399,7 @@
             .then((resp) => resp.json())
             .then((project) => {
               if (!project || !project.id) {
-                this.createError = (project && project.error) || 'No se pudo crear el proyecto.';
+                this.createError = (project && project.error) || 'No se ha podido crear el proyecto.';
                 return;
               }
               this.projects.push(project);
@@ -1410,7 +1410,7 @@
               this.refreshProjects();
             })
             .catch(() => {
-              this.createError = 'No se pudo conectar con la API de proyectos.';
+              this.createError = 'No se ha podido conectar con la API de proyectos.';
             });
         },
         cancelNewProject() {
