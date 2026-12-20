@@ -35,7 +35,13 @@
   var FALLBACK_DOMAIN = 'hola.cloud';
   var STORE_PROJECT = 'hola.ui.project';
   var STORE_THEME = 'hola.ui.theme';
-  var PREF_PROJECT = 'ui.project';
+  // Keys of the user preferences document (Glue GET/PATCH /auth/preferences,
+  // stored by the config service): theme 'light'|'dark'|'system', project
+  // (last used project id), lang 'en'|'es'|'zh' (future i18n). Free-form:
+  // unknown keys are kept. 'ui.project' is the key of the first v1 builds.
+  var PREF_PROJECT = 'project';
+  var PREF_PROJECT_LEGACY = 'ui.project';
+  var PREF_THEME = 'theme';
 
   // Platform hosts (first DNS label) that identify a hola.cloud install.
   var PLATFORM_SUBDOMAINS = [
@@ -154,8 +160,31 @@
     return null;
   }
 
+  /** themeFromPrefs maps the preferences value to the shell's ('system' = 'auto'); '' if unknown. */
+  function themeFromPrefs(v) {
+    if (v === 'light' || v === 'dark') return v;
+    if (v === 'system' || v === 'auto') return 'auto';
+    return '';
+  }
+
+  /** themeToPrefs maps the shell's theme preference to the stored value. */
+  function themeToPrefs(pref) {
+    return pref === 'light' || pref === 'dark' ? pref : 'system';
+  }
+
+  /** projectFromPrefs reads the last used project of a preferences document. */
+  function projectFromPrefs(doc) {
+    if (!doc || typeof doc !== 'object') return '';
+    if (typeof doc[PREF_PROJECT] === 'string') return doc[PREF_PROJECT];
+    if (typeof doc[PREF_PROJECT_LEGACY] === 'string') return doc[PREF_PROJECT_LEGACY];
+    return '';
+  }
+
   var pure = {
     VERSION: VERSION,
+    themeFromPrefs: themeFromPrefs,
+    themeToPrefs: themeToPrefs,
+    projectFromPrefs: projectFromPrefs,
     SERVICES: SERVICES,
     derivePlatform: derivePlatform,
     resolveProject: resolveProject,
@@ -255,10 +284,13 @@
   var darkQuery = global.matchMedia ? global.matchMedia('(prefers-color-scheme: dark)') : null;
   var themeOverride = ''; // from ?theme= or the embedding console (not persisted)
 
-  function themePreference() {
-    if (themeOverride) return themeOverride;
+  function storageThemePreference() {
     var stored = storageGet(STORE_THEME);
     return stored === 'light' || stored === 'dark' ? stored : 'auto';
+  }
+
+  function themePreference() {
+    return themeOverride || storageThemePreference();
   }
 
   function resolvedTheme() {
@@ -284,11 +316,20 @@
     }
   }
 
-  function setThemePreference(pref) {
+  // prefsWriter(patch) saves to the user preferences; set by the shell once
+  // /auth/preferences answered (null: localStorage only).
+  var prefsWriter = null;
+
+  function setThemePreference(pref, opts) {
     if (pref !== 'light' && pref !== 'dark') pref = 'auto';
     themeOverride = '';
     storageSet(STORE_THEME, pref === 'auto' ? '' : pref);
     applyTheme();
+    if (prefsWriter && !(opts && opts.persist === false)) {
+      var patch = {};
+      patch[PREF_THEME] = themeToPrefs(pref);
+      prefsWriter(patch);
+    }
   }
 
   var urlTheme = params.get('theme');
@@ -502,7 +543,7 @@
     this._project = '';
     this._projects = [];
     this._user = undefined; // undefined = loading, null = signed out
-    this._prefs = null; // {url} when the preferences service answered
+    this._prefs = null; // {url} when the preferences endpoint answered
     this._activeIndex = -1;
 
     this.embed = this.hasAttribute('embed') || params.has('embed');
@@ -606,27 +647,44 @@
       });
   };
 
+  // User preferences: Glue's /auth/preferences on this same origin (config
+  // is the source of truth). localStorage stays as the cache and the
+  // fallback when the endpoint is missing (older Glue: 404), the user is
+  // signed out (401) or config is down (502).
   proto._loadPrefs = function () {
     var self = this;
-    var url = config.prefsURL || (platform.onPlatform ? platform.url('config') + '/v1/config' : '');
+    // HolaUIConfig.prefsURL: another endpoint, or '' to keep them local only
+    var url = config.prefsURL !== undefined ? config.prefsURL : '/auth/preferences';
     if (!url || sessionGet('hola.ui.prefs') === 'off') return Promise.resolve();
-    return fetchJSON(url, { timeout: 2500 }).then(function (entries) {
+    return fetchJSON(url, { timeout: 2500 }).then(function (doc) {
+      if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new Error('not an object');
       self._prefs = { url: url };
-      if (entries && typeof entries[PREF_PROJECT] === 'string') self._prefsProject = entries[PREF_PROJECT];
-    }, function () {
-      // Not reachable from this origin (CORS / no session there): use
-      // localStorage only and stop retrying for this browser session.
+      self._prefsProject = projectFromPrefs(doc);
+      var theme = themeFromPrefs(doc[PREF_THEME]);
+      if (theme && theme !== storageThemePreference()) {
+        // another service (or device) changed it: follow, without writing back
+        storageSet(STORE_THEME, theme === 'auto' ? '' : theme);
+        if (!themeOverride) applyTheme();
+      }
+      prefsWriter = function (patch) { self._writePrefs(patch); };
+    }).catch(function () {
+      // Not available here: localStorage only, no retries in this browser
+      // session.
       sessionSet('hola.ui.prefs', 'off');
     });
+  };
+
+  proto._writePrefs = function (patch) {
+    if (!this._prefs) return;
+    fetchJSON(this._prefs.url, { method: 'PATCH', body: patch }).catch(function () { /* best effort */ });
   };
 
   proto._savePrefs = function (id) {
     if (!id) return;
     storageSet(STORE_PROJECT, id);
-    if (!this._prefs) return;
     var body = {};
     body[PREF_PROJECT] = id;
-    fetchJSON(this._prefs.url, { method: 'PATCH', body: body }).catch(function () { /* best effort */ });
+    this._writePrefs(body);
   };
 
   proto._syncURL = function () {
