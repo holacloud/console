@@ -2,31 +2,29 @@ package api
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/fulldump/box"
 )
 
+// IfModifiedSince answers 304 to conditional requests for content that has
+// not changed since this process started (embedded statics have no file
+// dates, so the start time is their Last-Modified). A copy older than the
+// current deploy gets the full response, so a new release is picked up by
+// browsers on their next revalidation.
 func IfModifiedSince() box.I {
 
-	deployTime := time.Now().UTC()
-	lastModified := deployTime.Format(time.RFC1123)
-	fmt.Println("Last-Modified:", lastModified)
+	deployTime := time.Now().UTC().Truncate(time.Second)
+	lastModified := deployTime.Format(http.TimeFormat)
 
 	return func(next box.H) box.H {
 		return func(ctx context.Context) {
 
 			r := box.GetRequest(ctx)
-			ifModifiedSince := r.Header.Get(`If-Modified-Since`)
-			if ifModifiedSince != "" {
-				t, err := time.Parse(time.RFC1123, ifModifiedSince) // todo: could be time.RFC850 ??
-				fmt.Println(deployTime, t)
-				if err == nil && t.Before(deployTime) {
-					box.GetResponse(ctx).WriteHeader(http.StatusNotModified)
-					return
-				}
+			if t, err := http.ParseTime(r.Header.Get("If-Modified-Since")); err == nil && !t.Before(deployTime) {
+				box.GetResponse(ctx).WriteHeader(http.StatusNotModified)
+				return
 			}
 
 			w := box.GetResponse(ctx)
