@@ -158,6 +158,12 @@
       border-left: 1px solid var(--hola-color-border);
     }
 
+    /* legacy icons drawn white for the old dark console */
+    :root[data-theme='light'] img[src$='icon-lambda.png'],
+    :root[data-theme='light'] img[src$='icon-files.png'] {
+      filter: invert(0.8);
+    }
+
     :root[data-theme='dark'] .hc-collection-icon {
       filter: invert(82%) saturate(120%);
     }
