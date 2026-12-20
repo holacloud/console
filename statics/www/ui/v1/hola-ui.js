@@ -326,11 +326,12 @@
     readyDone = true;
     readyResolve(value);
   }
-  doc.addEventListener('DOMContentLoaded', function () {
+  // pages without a <hola-shell> still get ready() (the URL decides)
+  function readyWithoutShell() {
     if (!doc.querySelector('hola-shell')) {
       markReady({ project: params.has('project') ? params.get('project') || '' : '', user: null, projects: [] });
     }
-  });
+  }
 
   // --- markup --------------------------------------------------------------
 
@@ -1015,6 +1016,10 @@
   };
 
   if (!customElements.get('hola-shell')) customElements.define('hola-shell', HolaShell);
+  // loaded with a plain <script> in <head> (parser still running) or
+  // asynchronously by a loader (maybe after DOMContentLoaded)
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', readyWithoutShell);
+  else readyWithoutShell();
 
   var HolaUI = Object.assign({}, pure, {
     platform: platform,

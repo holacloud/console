@@ -188,7 +188,9 @@
  * they have zero specificity and any service stylesheet overrides them.
  */
 
-hola-shell {
+/* until hola-ui.js defines it (its own :host styles take over then: do not
+   set display on hola-shell from page CSS, it would override them) */
+hola-shell:not(:defined) {
   display: block;
 }
 
