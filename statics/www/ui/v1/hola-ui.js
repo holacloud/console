@@ -647,6 +647,7 @@
     $('.login').href = loginURL();
     $('.ubtn').hidden = !signedIn;
     $('.project').hidden = !signedIn;
+    $('.sep').hidden = !signedIn;
     if (signedIn) {
       var name = user.nick || user.name || user.email || user.id;
       $('.uname').textContent = name;
