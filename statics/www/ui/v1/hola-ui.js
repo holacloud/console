@@ -21,6 +21,11 @@
  *     .services         service list used by the navigation
  *     .theme            {get(), set('auto'|'light'|'dark'), resolved()}
  *     .loginURL() / .logoutURL() / .withProject(url, id) / .serviceURL(id, project)
+ *     .login([returnTo])  sign in: navigates (top level) or opens a popup (iframes)
+ *   single sign-on: when /auth/me answers 401 on a top-level page the shell
+ *   goes to /auth/login by itself (once per page every 30 s; not with
+ *   [embed], inside iframes, with [no-auto-login] or HolaUIConfig.autoLogin
+ *   === false, nor right after "Cerrar sesión").
  */
 (function (root, factory) {
   'use strict';
@@ -42,6 +47,11 @@
   var PREF_PROJECT = 'project';
   var PREF_PROJECT_LEGACY = 'ui.project';
   var PREF_THEME = 'theme';
+  // Single sign-on: at most one automatic login per page and window.
+  var AUTO_LOGIN_WINDOW_MS = 30000;
+  var STORE_AUTO_LOGIN = 'hola.ui.autologin:'; // + pathname (sessionStorage)
+  var STORE_LOGGED_OUT = 'hola.ui.loggedout'; // sessionStorage timestamp
+  var LOGIN_POPUP_PARAM = 'hola-login'; // ?hola-login=done: end of a popup login
 
   // Platform hosts (first DNS label) that identify a hola.cloud install.
   var PLATFORM_SUBDOMAINS = [
@@ -180,8 +190,35 @@
     return '';
   }
 
+  /**
+   * autoLoginDecision: what the shell does when the user is signed out.
+   * 'redirect' (go to /auth/login by itself) only for a real 401 (Glue with
+   * single sign-on; older Glue answered 200 + {"error"}) on a top-level,
+   * non embedded page that did not opt out, not right after a logout and
+   * not if this page already tried in the last AUTO_LOGIN_WINDOW_MS (loop
+   * guard: the login page shows up or the attempt failed). Otherwise
+   * 'button' ("Iniciar sesión").
+   */
+  function autoLoginDecision(o) {
+    if (o.status !== 401 || o.embed || o.framed || o.optOut) return 'button';
+    var win = o.windowMs || AUTO_LOGIN_WINDOW_MS;
+    if (o.loggedOut && Math.abs(o.now - o.loggedOut) < win * 2) return 'button';
+    if (o.lastAttempt && Math.abs(o.now - o.lastAttempt) < win) return 'button';
+    return 'redirect';
+  }
+
+  /** popupReturnTo marks a return path as the end of a popup login. */
+  function popupReturnTo(path) {
+    var u = new URL(path, 'http://x');
+    u.searchParams.set(LOGIN_POPUP_PARAM, 'done');
+    return u.pathname + u.search + u.hash;
+  }
+
   var pure = {
     VERSION: VERSION,
+    AUTO_LOGIN_WINDOW_MS: AUTO_LOGIN_WINDOW_MS,
+    autoLoginDecision: autoLoginDecision,
+    popupReturnTo: popupReturnTo,
     themeFromPrefs: themeFromPrefs,
     themeToPrefs: themeToPrefs,
     projectFromPrefs: projectFromPrefs,
@@ -248,6 +285,67 @@
     return (config.logoutURL || '/auth/logout') + '?return_to=' + encodeURIComponent('/');
   }
 
+  var framed = (function () {
+    try { return global.top !== global; } catch (e) { return true; }
+  })();
+
+  function absoluteURL(path) {
+    return new URL(path, global.location.href).toString();
+  }
+
+  /**
+   * login signs the user in on this host. Top-level pages navigate to
+   * /auth/login (single sign-on: back at once when already signed in on
+   * the platform). Inside an iframe (console tabs) the login opens in a
+   * popup, because the authority's login page refuses to be framed; the
+   * popup ends on this host with ?hola-login=done, tells this frame and
+   * closes, and the frame reloads. Popup blocked: the top window goes to
+   * the login of this host instead.
+   */
+  function login(returnTo) {
+    var here = global.location.pathname + global.location.search + global.location.hash;
+    if (!framed) {
+      global.location.assign(loginURL(returnTo || here));
+      return;
+    }
+    var popup = null;
+    try {
+      popup = global.open(absoluteURL(loginURL(popupReturnTo(returnTo || here))), 'hola-login', 'popup,width=520,height=720');
+    } catch (e) { popup = null; }
+    if (popup) return;
+    try {
+      global.top.location.href = absoluteURL(loginURL(returnTo || here));
+    } catch (e) {
+      global.location.assign(loginURL(returnTo || here));
+    }
+  }
+
+  // End of a popup login: tell the frame that opened it and close.
+  if (params.get(LOGIN_POPUP_PARAM) === 'done') {
+    var notified = false;
+    try {
+      if (global.opener && global.opener !== global) {
+        global.opener.postMessage({ type: 'hola:login-done' }, global.location.origin);
+        notified = true;
+      }
+    } catch (e) { /* ignore */ }
+    if (notified) {
+      try { global.close(); } catch (e) { /* ignore */ }
+    }
+    if (global.history && global.history.replaceState) {
+      var cleaned = new URL(global.location.href);
+      cleaned.searchParams.delete(LOGIN_POPUP_PARAM);
+      global.history.replaceState(global.history.state, '', cleaned.toString());
+      params.delete(LOGIN_POPUP_PARAM);
+    }
+  }
+  // A frame whose popup login finished: reload signed in.
+  global.addEventListener('message', function (e) {
+    if (e.origin === global.location.origin && e.data && e.data.type === 'hola:login-done') {
+      global.location.reload();
+    }
+  });
+
   function serviceURL(id, project) {
     var s = serviceFor(id);
     var href = (s ? platform.url(s.sub) : platform.url(id)) + '/';
@@ -269,7 +367,11 @@
     }
     return fetch(url, init).then(function (resp) {
       if (timer) clearTimeout(timer);
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      if (!resp.ok) {
+        var httpErr = new Error('HTTP ' + resp.status);
+        httpErr.status = resp.status;
+        throw httpErr;
+      }
       var type = resp.headers.get('Content-Type') || '';
       if (type.indexOf('json') < 0) throw new Error('not json');
       return resp.json();
@@ -587,11 +689,19 @@
   proto._load = function () {
     var self = this;
     var safety = setTimeout(function () { self._finishInit(); }, 8000);
+    var meStatus = 0;
     var me = fetchJSON(config.meURL || '/auth/me').then(function (u) {
       return u && !u.error && u.id ? u : null;
-    }, function () { return null; });
+    }, function (err) {
+      meStatus = (err && err.status) || 0;
+      return null;
+    });
 
     me.then(function (user) {
+      if (!user && self._autoLogin(meStatus)) {
+        clearTimeout(safety);
+        return; // navigating to the login
+      }
       self._setUser(user);
       if (!user) {
         clearTimeout(safety);
@@ -603,6 +713,29 @@
         self._finishInit();
       });
     });
+  };
+
+  // Single sign-on: signed out (401) on a top-level page -> /auth/login by
+  // itself, with a loop guard (see autoLoginDecision).
+  proto._autoLogin = function (status) {
+    var key = STORE_AUTO_LOGIN + global.location.pathname;
+    var loggedOut = Number(sessionGet(STORE_LOGGED_OUT)) || 0;
+    var decision = autoLoginDecision({
+      status: status,
+      embed: this.embed,
+      framed: framed,
+      optOut: this.hasAttribute('no-auto-login') || config.autoLogin === false,
+      lastAttempt: Number(sessionGet(key)) || 0,
+      loggedOut: loggedOut,
+      now: Date.now(),
+    });
+    if (loggedOut) {
+      try { global.sessionStorage.removeItem(STORE_LOGGED_OUT); } catch (e) { /* ignore */ }
+    }
+    if (decision !== 'redirect') return false;
+    sessionSet(key, String(Date.now()));
+    global.location.replace(loginURL());
+    return true;
   };
 
   proto._finishInit = function () {
@@ -909,6 +1042,18 @@
       $('.content').focus();
     });
 
+    // inside an iframe the login opens in a popup (see login())
+    $('.login').addEventListener('click', function (e) {
+      if (!framed || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      login();
+    });
+    // right after "Cerrar sesión" the page shows the button instead of
+    // signing in again
+    $('.logout').addEventListener('click', function () {
+      sessionSet(STORE_LOGGED_OUT, String(Date.now()));
+    });
+
     $('.menubtn').addEventListener('click', function () {
       var nav = $('nav');
       var open = !nav.classList.contains('is-open');
@@ -1086,6 +1231,7 @@
     ready: function () { return readyPromise; },
     loginURL: loginURL,
     logoutURL: logoutURL,
+    login: login,
     serviceURL: serviceURL,
     theme: {
       get: themePreference,
