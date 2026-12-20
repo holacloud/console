@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Administración · hola.cloud</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <script>
+    // Same domain logic as index.html: console.<domain> -> <domain>
+    window.holaDomain = /^console\./.test(document.location.hostname)
+      ? document.location.hostname.slice('console.'.length)
+      : 'hola.cloud';
+    if (document.location.hostname === 'localhost') {
+      // `make run`: fake session, the admin API is not available
+      window.HolaUIConfig = { meURL: '/fakeapi/authapi/auth/me', projectsURL: '/fakeapi/projectsapi/v0/projects' };
+    }
+  </script>
+  <link rel="stylesheet" href="ui/v1/hola-ui.css" />
+  <script src="ui/v1/hola-ui.js"></script>
+  <style>
+    /* layout only: components and colors come from hola-ui */
+    [v-cloak] { display: none; }
+    .adm-tabs { display: flex; gap: var(--hola-space-1); border-bottom: 1px solid var(--hola-color-border); margin-bottom: var(--hola-space-5); }
+    .adm-tab { padding: var(--hola-space-2) var(--hola-space-4); border-bottom: 2px solid transparent; color: var(--hola-color-text-muted); text-decoration: none; font-weight: var(--hola-weight-semibold); }
+    .adm-tab:hover { color: var(--hola-color-text); }
+    .adm-tab[aria-current='page'] { color: var(--hola-color-text); border-bottom-color: var(--hola-color-primary); }
+    .adm-filters { display: flex; flex-wrap: wrap; gap: var(--hola-space-3); align-items: flex-end; margin-bottom: var(--hola-space-4); }
+    .adm-filters .hola-field { margin: 0; }
+    .adm-filters .adm-search { flex: 1 1 260px; }
+    .adm-pager { display: flex; align-items: center; justify-content: space-between; gap: var(--hola-space-3); margin-top: var(--hola-space-3); font-size: var(--hola-text-sm); color: var(--hola-color-text-muted); }
+    .adm-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: var(--hola-color-surface-2); flex: none; }
+    .adm-avatar--lg { width: 56px; height: 56px; }
+    .adm-user { display: flex; align-items: center; gap: var(--hola-space-2); min-width: 0; }
+    .adm-row-link { cursor: pointer; }
+    .adm-dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--hola-space-2) var(--hola-space-5); margin: 0; font-size: var(--hola-text-sm); }
+    .adm-dl dt { color: var(--hola-color-text-muted); }
+    .adm-dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+    .adm-section { margin-top: var(--hola-space-6); }
+    .adm-section > h2 { font-size: var(--hola-text-lg); margin: 0 0 var(--hola-space-3); display: flex; align-items: center; gap: var(--hola-space-2); }
+    .adm-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--hola-space-4); }
+    .adm-services { display: grid; gap: var(--hola-space-4); }
+    .adm-chips { display: flex; flex-wrap: wrap; gap: var(--hola-space-1); }
+    .adm-nowrap { white-space: nowrap; }
+    .adm-empty-cell { color: var(--hola-color-text-muted); text-align: center; }
+    @media (max-width: 720px) {
+      .adm-hide-sm { display: none; }
+      .adm-dl { grid-template-columns: 1fr; gap: 2px; }
+      .adm-dl dd { margin-bottom: var(--hola-space-2); }
+    }
+  </style>
+</head>
+<body class="hola-page">
+<hola-shell service="console" allow-no-project>
+  <main class="hola-container" id="admin" v-cloak>
+    <div v-if="state === 'loading'" class="hola-loading" role="status"><span class="hola-spinner">{{ t('common.loading') }}</span></div>
+
+    <div v-else-if="state === 'signedout'" class="hola-empty">
+      <h1 class="hola-empty__title">{{ t('access.signedOutTitle') }}</h1>
+      <p class="hola-empty__text">{{ t('access.signedOutText') }}</p>
+      <div class="hola-empty__actions"><a class="hola-btn hola-btn--primary" :href="loginURL">{{ t('access.login') }}</a></div>
+    </div>
+
+    <div v-else-if="state === 'forbidden'" class="hola-empty">
+      <h1 class="hola-empty__title">{{ t('access.forbiddenTitle') }}</h1>
+      <p class="hola-empty__text">{{ t('access.forbiddenText') }}</p>
+      <div class="hola-empty__actions"><a class="hola-btn" href="./">{{ t('access.backToConsole') }}</a></div>
+    </div>
+
+    <template v-else>
+      <div class="hola-page-header">
+        <div>
+          <h1 class="hola-page-header__title">{{ t('title') }}</h1>
+          <p class="hola-page-header__subtitle">{{ t('subtitle') }}</p>
+        </div>
+        <div class="hola-page-header__actions">
+          <span class="hola-badge hola-badge--info">{{ t('readOnly') }}</span>
+          <a class="hola-btn hola-btn--ghost hola-btn--sm" href="./">{{ t('access.backToConsole') }}</a>
+        </div>
+      </div>
+
+      <nav class="adm-tabs" :aria-label="t('nav.label')">
+        <a class="adm-tab" href="#/users" :aria-current="section === 'users' ? 'page' : null">{{ t('nav.users') }}</a>
+        <a class="adm-tab" href="#/projects" :aria-current="section === 'projects' ? 'page' : null">{{ t('nav.projects') }}</a>
+      </nav>
+
+      <div v-if="error" class="hola-alert hola-alert--danger" role="alert" style="margin-bottom: var(--hola-space-4);">
+        <p>{{ error }}</p>
+      </div>
+
+      <!-- users list -->
+      <section v-if="route.name === 'users'" aria-labelledby="users-title">
+        <h2 id="users-title" class="hola-visually-hidden">{{ t('nav.users') }}</h2>
+        <form class="adm-filters" role="search" @submit.prevent="loadUsers(0)">
+          <div class="hola-field adm-search">
+            <label class="hola-label" for="users-q">{{ t('users.search') }}</label>
+            <input id="users-q" class="hola-input" type="search" v-model="users.q" :placeholder="t('users.searchPlaceholder')" @input="debounced(() => loadUsers(0))" />
+          </div>
+        </form>
+        <div v-if="users.loading && !users.items.length" class="hola-loading" role="status"><span class="hola-spinner">{{ t('common.loading') }}</span></div>
+        <div v-else class="hola-table-wrap">
+          <table class="hola-table">
+            <thead>
+              <tr>
+                <th scope="col">{{ t('users.user') }}</th>
+                <th scope="col" class="adm-hide-sm">{{ t('common.id') }}</th>
+                <th scope="col" class="is-num">{{ t('users.projects') }}</th>
+                <th scope="col" class="adm-hide-sm">{{ t('common.created') }}</th>
+                <th scope="col">{{ t('users.lastLogin') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="u in users.items" :key="u.id" class="adm-row-link" tabindex="0" :aria-label="t('users.open', { name: u.nick || u.id })"
+                  @click="go('#/users/' + enc(u.id))" @keydown.enter="go('#/users/' + enc(u.id))">
+                <td>
+                  <div class="adm-user">
+                    <img v-if="safe(u.picture)" class="adm-avatar" :src="safe(u.picture)" alt="" referrerpolicy="no-referrer" loading="lazy" />
+                    <span class="adm-avatar" v-else aria-hidden="true"></span>
+                    <span class="hola-truncate"><a :href="'#/users/' + enc(u.id)" @click.stop>{{ u.nick || u.id }}</a></span>
+                    <span v-if="u.platform_admin" class="hola-badge hola-badge--primary">{{ t('badges.admin') }}</span>
+                    <span v-if="u.banned" class="hola-badge hola-badge--danger">{{ t('badges.banned') }}</span>
+                    <span v-if="!u.registered" class="hola-badge" :title="t('users.unregisteredHint')">{{ t('badges.unregistered') }}</span>
+                  </div>
+                </td>
+                <td class="hola-mono hola-small adm-hide-sm">{{ u.id }}</td>
+                <td class="is-num">{{ u.projects }}</td>
+                <td class="adm-nowrap adm-hide-sm">{{ date(u.created) }}</td>
+                <td class="adm-nowrap">{{ date(u.last_login) }}</td>
+              </tr>
+              <tr v-if="!users.items.length"><td colspan="5" class="adm-empty-cell">{{ t('users.none') }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="adm-pager" v-if="users.total">
+          <span>{{ t('common.range', range(users)) }}</span>
+          <span class="hola-row">
+            <button class="hola-btn hola-btn--sm" type="button" :disabled="users.offset === 0 || users.loading" @click="loadUsers(users.offset - users.limit)">{{ t('common.prev') }}</button>
+            <button class="hola-btn hola-btn--sm" type="button" :disabled="users.offset + users.limit >= users.total || users.loading" @click="loadUsers(users.offset + users.limit)">{{ t('common.next') }}</button>
+          </span>
+        </div>
+        <p v-if="users.warnings.length" class="hola-hint">{{ t('common.partial') }}</p>
+      </section>
+
+      <!-- user detail -->
+      <section v-else-if="route.name === 'user'" aria-labelledby="user-title">
+        <p><a href="#/users">← {{ t('nav.users') }}</a></p>
+        <div v-if="!user" class="hola-loading" role="status"><span class="hola-spinner">{{ t('common.loading') }}</span></div>
+        <template v-else>
+          <div class="hola-card">
+            <div class="hola-card__body hola-stack">
+              <div class="adm-user">
+                <img v-if="safe(user.picture)" class="adm-avatar adm-avatar--lg" :src="safe(user.picture)" alt="" referrerpolicy="no-referrer" />
+                <span v-else class="adm-avatar adm-avatar--lg" aria-hidden="true"></span>
+                <div>
+                  <h2 id="user-title" style="margin: 0;">{{ user.nick || user.id }}</h2>
+                  <div class="hola-row">
+                    <span v-if="user.platform_admin" class="hola-badge hola-badge--primary">{{ t('badges.admin') }}</span>
+                    <span v-if="user.banned" class="hola-badge hola-badge--danger">{{ t('badges.banned') }}</span>
+                    <span v-if="!user.registered" class="hola-badge">{{ t('badges.unregistered') }}</span>
+                  </div>
+                </div>
+              </div>
+              <dl class="adm-dl">
+                <dt>{{ t('common.id') }}</dt><dd class="hola-mono">{{ user.id }}</dd>
+                <dt>{{ t('users.email') }}</dt><dd>{{ user.email || '—' }}</dd>
+                <dt>{{ t('users.providers') }}</dt><dd><span class="adm-chips"><span v-for="p in user.providers" :key="p" class="hola-badge">{{ p }}</span><span v-if="!user.providers.length">—</span></span></dd>
+                <dt>{{ t('common.created') }}</dt><dd>{{ date(user.created) }}</dd>
+                <dt>{{ t('common.updated') }}</dt><dd>{{ date(user.updated) }}</dd>
+                <dt>{{ t('users.lastLogin') }}</dt><dd>{{ date(user.last_login) }}</dd>
+                <dt>{{ t('users.activeSessions') }}</dt><dd>{{ user.active_sessions }}</dd>
+              </dl>
+            </div>
+          </div>
+          <div class="adm-section">
+            <h2>{{ t('users.ownedProjects') }} <span class="hola-badge">{{ user.owned_projects.length }}</span></h2>
+            <project-table :items="user.owned_projects" :t="t" :date="date" :enc="enc" :go="go"></project-table>
+          </div>
+        </template>
+      </section>
+
+      <!-- projects list -->
+      <section v-else-if="route.name === 'projects'" aria-labelledby="projects-title">
+        <h2 id="projects-title" class="hola-visually-hidden">{{ t('nav.projects') }}</h2>
+        <form class="adm-filters" role="search" @submit.prevent="loadProjects(0)">
+          <div class="hola-field adm-search">
+            <label class="hola-label" for="projects-q">{{ t('projects.search') }}</label>
+            <input id="projects-q" class="hola-input" type="search" v-model="projects.q" :placeholder="t('projects.searchPlaceholder')" @input="debounced(() => loadProjects(0))" />
+          </div>
+          <div class="hola-field">
+            <label class="hola-label" for="projects-deleted">{{ t('projects.deleted') }}</label>
+            <select id="projects-deleted" class="hola-select" v-model="projects.deleted" @change="loadProjects(0)">
+              <option value="include">{{ t('filters.include') }}</option>
+              <option value="exclude">{{ t('filters.exclude') }}</option>
+              <option value="only">{{ t('filters.only') }}</option>
+            </select>
+          </div>
+          <div class="hola-field">
+            <label class="hola-label" for="projects-system">{{ t('projects.system') }}</label>
+            <select id="projects-system" class="hola-select" v-model="projects.system" @change="loadProjects(0)">
+              <option value="include">{{ t('filters.include') }}</option>
+              <option value="exclude">{{ t('filters.exclude') }}</option>
+              <option value="only">{{ t('filters.only') }}</option>
+            </select>
+          </div>
+        </form>
+        <div v-if="projects.loading && !projects.items.length" class="hola-loading" role="status"><span class="hola-spinner">{{ t('common.loading') }}</span></div>
+        <project-table v-else :items="projects.items" :t="t" :date="date" :enc="enc" :go="go"></project-table>
+        <div class="adm-pager" v-if="projects.total">
+          <span>{{ t('common.range', range(projects)) }}</span>
+          <span class="hola-row">
+            <button class="hola-btn hola-btn--sm" type="button" :disabled="projects.offset === 0 || projects.loading" @click="loadProjects(projects.offset - projects.limit)">{{ t('common.prev') }}</button>
+            <button class="hola-btn hola-btn--sm" type="button" :disabled="projects.offset + projects.limit >= projects.total || projects.loading" @click="loadProjects(projects.offset + projects.limit)">{{ t('common.next') }}</button>
+          </span>
+        </div>
+      </section>
+
+      <!-- project detail -->
+      <section v-else-if="route.name === 'project'" aria-labelledby="project-title">
+        <p><a href="#/projects">← {{ t('nav.projects') }}</a></p>
+        <div v-if="!project" class="hola-loading" role="status"><span class="hola-spinner">{{ t('common.loading') }}</span></div>
+        <template v-else>
+          <div class="hola-card">
+            <div class="hola-card__body hola-stack">
+              <div class="hola-row">
+                <h2 id="project-title" style="margin: 0;">{{ project.name || project.id }}</h2>
+                <span v-if="project.deleted" class="hola-badge hola-badge--danger">{{ t('badges.deleted') }}</span>
+                <span v-if="project.system" class="hola-badge hola-badge--info">{{ t('badges.system') }}</span>
+              </div>
+              <dl class="adm-dl">
+                <dt>{{ t('common.id') }}</dt><dd class="hola-mono">{{ project.id }}</dd>
+                <dt>{{ t('projects.owners') }}</dt>
+                <dd><span class="adm-chips"><a v-for="o in project.owners" :key="o.id" class="hola-badge" :href="'#/users/' + enc(o.id)">{{ o.nick || o.id }}</a></span></dd>
+                <dt>{{ t('common.created') }}</dt><dd>{{ date(project.created) }}</dd>
+                <dt>{{ t('common.updated') }}</dt><dd>{{ date(project.updated) }}</dd>
+                <dt>{{ t('projects.auth') }}</dt><dd>{{ project.auth_enabled ? t('common.yes') : t('common.no') }}</dd>
+                <dt>{{ t('projects.apiKeysEnabled') }}</dt><dd>{{ project.api_keys_enabled ? t('common.yes') : t('common.no') }}</dd>
+                <dt>{{ t('projects.hosts') }}</dt><dd><span class="adm-chips"><span v-for="h in project.hosts" :key="h" class="hola-badge hola-badge--mono">{{ h }}</span><span v-if="!project.hosts.length">—</span></span></dd>
+              </dl>
+            </div>
+          </div>
+
+          <div class="adm-section">
+            <h2>{{ t('routers.title') }} <span class="hola-badge">{{ project.routers_detail.length }}</span></h2>
+            <div class="hola-table-wrap">
+              <table class="hola-table hola-table--compact">
+                <thead><tr><th scope="col">{{ t('routers.type') }}</th><th scope="col">{{ t('routers.hosts') }}</th><th scope="col">{{ t('routers.paths') }}</th><th scope="col">{{ t('routers.target') }}</th><th scope="col" class="adm-hide-sm">{{ t('routers.headers') }}</th></tr></thead>
+                <tbody>
+                  <tr v-for="(r, i) in project.routers_detail" :key="i">
+                    <td><span class="hola-badge hola-badge--mono">{{ r.type }}</span></td>
+                    <td><div v-for="h in r.hosts" :key="h.name" class="hola-row"><span class="hola-mono hola-small">{{ h.name }}</span><span v-if="!h.verified" class="hola-badge hola-badge--warning">{{ t('routers.unverified') }}</span></div></td>
+                    <td class="hola-mono hola-small">{{ r.paths.join(', ') }}</td>
+                    <td class="hola-mono hola-small">{{ r.destination || r.service || '—' }}</td>
+                    <td class="hola-small adm-hide-sm">
+                      <span v-if="r.headers_in.length">{{ t('routers.in') }}: {{ r.headers_in.join(', ') }}</span>
+                      <span v-if="r.headers_in.length && r.headers_out.length"> · </span>
+                      <span v-if="r.headers_out.length">{{ t('routers.out') }}: {{ r.headers_out.join(', ') }}</span>
+                      <span v-if="!r.headers_in.length && !r.headers_out.length">—</span>
+                    </td>
+                  </tr>
+                  <tr v-if="!project.routers_detail.length"><td colspan="5" class="adm-empty-cell">{{ t('routers.none') }}</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="hola-hint">{{ t('routers.hint') }}</p>
+          </div>
+
+          <div class="adm-section">
+            <h2>{{ t('keys.title') }} <span class="hola-badge">{{ project.api_keys_detail.length }}</span></h2>
+            <div class="hola-table-wrap">
+              <table class="hola-table hola-table--compact">
+                <thead><tr><th scope="col">{{ t('keys.name') }}</th><th scope="col" class="adm-hide-sm">{{ t('common.id') }}</th><th scope="col">{{ t('keys.owner') }}</th><th scope="col" class="is-num">{{ t('keys.secrets') }}</th><th scope="col" class="adm-hide-sm">{{ t('keys.hostRules') }}</th><th scope="col">{{ t('common.created') }}</th></tr></thead>
+                <tbody>
+                  <tr v-for="k in project.api_keys_detail" :key="k.id">
+                    <td>{{ k.name }}</td>
+                    <td class="hola-mono hola-small adm-hide-sm">{{ k.id }}</td>
+                    <td><a :href="'#/users/' + enc(k.owner_id)" class="hola-mono hola-small">{{ k.owner_id }}</a></td>
+                    <td class="is-num">{{ t('keys.secretsCount', { active: k.active_secrets, revoked: k.revoked_secrets }) }}</td>
+                    <td class="hola-mono hola-small adm-hide-sm">{{ k.host_rules.join(', ') || '—' }}</td>
+                    <td class="adm-nowrap">{{ date(k.created) }}</td>
+                  </tr>
+                  <tr v-if="!project.api_keys_detail.length"><td colspan="6" class="adm-empty-cell">{{ t('keys.none') }}</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="hola-hint">{{ t('keys.hint') }}</p>
+          </div>
+
+          <div class="adm-section adm-cols">
+            <div>
+              <h2>{{ t('config.title') }}</h2>
+              <p v-if="project.config === null" class="hola-muted">{{ t('config.unavailable') }}</p>
+              <ul v-else class="hola-list">
+                <li v-for="c in project.config" :key="c.name" class="hola-list__item"><span class="hola-list__main"><span class="hola-list__title hola-mono">{{ c.name }}</span><span class="hola-list__meta">{{ date(c.updated) }}</span></span></li>
+                <li v-if="!project.config.length" class="hola-list__item hola-muted">{{ t('config.none') }}</li>
+              </ul>
+            </div>
+            <div>
+              <h2>{{ t('secrets.title') }}</h2>
+              <p v-if="project.secrets === null" class="hola-muted">{{ t('config.unavailable') }}</p>
+              <ul v-else class="hola-list">
+                <li v-for="s in project.secrets" :key="s.name" class="hola-list__item"><span class="hola-list__main"><span class="hola-list__title hola-mono">{{ s.name }}</span><span class="hola-list__meta">{{ date(s.updated) }}</span></span><span class="hola-badge">{{ t('secrets.hidden') }}</span></li>
+                <li v-if="!project.secrets.length" class="hola-list__item hola-muted">{{ t('secrets.none') }}</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="adm-section" v-if="project.usage">
+            <h2>{{ t('usage.title') }}</h2>
+            <p class="hola-hint">{{ t('usage.since', { date: date(project.usage.from) }) }}</p>
+            <div class="hola-table-wrap">
+              <table class="hola-table hola-table--compact">
+                <thead><tr><th scope="col">{{ t('usage.service') }}</th><th scope="col">{{ t('usage.meter') }}</th><th scope="col" class="is-num">{{ t('usage.quantity') }}</th></tr></thead>
+                <tbody>
+                  <tr v-for="(l, i) in project.usage.lines" :key="i"><td>{{ l.service }}</td><td class="hola-mono hola-small">{{ l.meter }}</td><td class="is-num">{{ number(l.quantity) }} {{ l.unit }}</td></tr>
+                  <tr v-if="!project.usage.lines.length"><td colspan="3" class="adm-empty-cell">{{ project.usage.error ? t('usage.error') : t('usage.none') }}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="adm-section">
+            <h2>
+              {{ t('resources.title') }}
+              <span class="hola-spacer"></span>
+              <button class="hola-btn hola-btn--sm" type="button" :disabled="resources.loading" @click="loadResources()">{{ t('resources.refresh') }}</button>
+            </h2>
+            <p class="hola-hint">{{ t('resources.hint') }}</p>
+            <div v-if="resources.loading && !resources.services.length" class="hola-loading" role="status"><span class="hola-spinner">{{ t('resources.loading') }}</span></div>
+            <div v-else-if="resources.error" class="hola-alert hola-alert--danger" role="alert"><p>{{ resources.error }}</p></div>
+            <p v-else-if="!resources.services.length" class="hola-muted">{{ t('resources.noServices') }}</p>
+            <div class="adm-services">
+              <div v-for="s in resources.services" :key="s.id" class="hola-card">
+                <div class="hola-card__header hola-row">
+                  <h3 class="hola-card__title" style="margin: 0;">{{ s.service }}</h3>
+                  <span class="hola-muted hola-mono hola-small">{{ s.host }}</span>
+                  <span class="hola-spacer"></span>
+                  <span :class="['hola-badge', statusBadge(s.status)]">{{ t('resources.status.' + s.status) }}</span>
+                  <button class="hola-btn hola-btn--ghost hola-btn--sm" type="button" :disabled="s.reloading" @click="reloadService(s)">{{ t('resources.retry') }}</button>
+                </div>
+                <div class="hola-card__body">
+                  <p v-if="s.status === 'unsupported'" class="hola-muted" style="margin: 0;">{{ t('resources.unsupported') }}</p>
+                  <div v-else-if="s.status === 'error'" class="hola-alert hola-alert--warning" role="status"><p>{{ t('resources.failed', { error: s.error || '' }) }}</p></div>
+                  <template v-else>
+                    <div class="adm-chips" style="margin-bottom: var(--hola-space-3);">
+                      <span v-for="(v, k) in s.totals" :key="k" class="hola-badge">{{ k === 'bytes' ? bytes(v) : number(v) + ' ' + k }}</span>
+                      <span v-if="s.truncated" class="hola-badge hola-badge--warning">{{ t('resources.truncated') }}</span>
+                    </div>
+                    <div class="hola-table-wrap" v-if="s.resources.length">
+                      <table class="hola-table hola-table--compact">
+                        <thead><tr><th scope="col">{{ t('resources.kind') }}</th><th scope="col">{{ t('resources.name') }}</th><th scope="col" class="adm-hide-sm">{{ t('resources.details') }}</th><th scope="col" class="is-num">{{ t('resources.size') }}</th><th scope="col">{{ t('resources.statusCol') }}</th><th scope="col" class="adm-hide-sm">{{ t('common.created') }}</th><th scope="col" class="is-actions"><span class="hola-visually-hidden">{{ t('resources.open') }}</span></th></tr></thead>
+                        <tbody>
+                          <tr v-for="r in (s.expanded ? s.resources : s.resources.slice(0, PREVIEW))" :key="r.kind + ':' + r.id">
+                            <td><span class="hola-badge hola-badge--mono">{{ r.kind }}</span></td>
+                            <td><div class="hola-truncate" :title="r.id">{{ r.name || r.id }}</div><div v-if="r.parent" class="hola-muted hola-small hola-mono hola-truncate">{{ t('resources.in') }} {{ r.parent }}</div></td>
+                            <td class="hola-small adm-hide-sm"><span v-for="(v, k) in (r.details || {})" :key="k" class="adm-nowrap">{{ k }}: <span class="hola-mono">{{ v }}</span>&nbsp; </span></td>
+                            <td class="is-num adm-nowrap">{{ r.size == null ? '—' : bytes(r.size) }}</td>
+                            <td>{{ r.status || '—' }}</td>
+                            <td class="adm-nowrap adm-hide-sm">{{ date(r.created) }}</td>
+                            <td class="is-actions"><a v-if="safe(r.url)" :href="safe(r.url)" target="_blank" rel="noopener noreferrer">{{ t('resources.open') }}</a></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <p v-if="s.resources.length > PREVIEW" style="margin: var(--hola-space-3) 0 0;">
+                      <button class="hola-btn hola-btn--sm" type="button" :aria-expanded="s.expanded ? 'true' : 'false'" @click="s.expanded = !s.expanded">
+                        {{ s.expanded ? t('resources.showLess') : t('resources.showAll', { count: s.resources.length }) }}
+                      </button>
+                    </p>
+                    <p v-if="!s.resources.length" class="hola-muted" style="margin: 0;">{{ t('resources.empty') }}</p>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+      </section>
+    </template>
+  </main>
+</hola-shell>
+
+<script src="lib/vue.global.prod.js"></script>
+<script>
+  (function () {
+    'use strict';
+
+    // --- texts (grouped for i18n; es only for now) -------------------------
+    const MESSAGES = {
+      es: {
+        title: 'Administración de la plataforma',
+        subtitle: 'Usuarios, proyectos y recursos de todos los servicios de hola.cloud.',
+        readOnly: 'Solo lectura',
+        nav: { label: 'Secciones de administración', users: 'Usuarios', projects: 'Proyectos' },
+        access: {
+          signedOutTitle: 'Inicia sesión',
+          signedOutText: 'La administración de la plataforma necesita una sesión de administrador.',
+          login: 'Iniciar sesión',
+          forbiddenTitle: 'Acceso restringido',
+          forbiddenText: 'Esta sección es solo para administradores de la plataforma.',
+          backToConsole: 'Volver a la consola',
+        },
+        common: {
+          loading: 'Cargando…', id: 'ID', created: 'Alta', updated: 'Actualizado', yes: 'Sí', no: 'No',
+          prev: 'Anterior', next: 'Siguiente', range: '{from}–{to} de {total}',
+          partial: 'Algunos datos no se han podido leer: la lista puede estar incompleta.',
+          error: 'No se ha podido cargar ({status}).', network: 'No se ha podido conectar con Glue.',
+        },
+        badges: { admin: 'admin', banned: 'baneado', unregistered: 'sin registro', deleted: 'eliminado', system: 'sistema' },
+        filters: { include: 'Todos', exclude: 'Ocultar', only: 'Solo estos' },
+        users: {
+          search: 'Buscar usuarios', searchPlaceholder: 'Nick o ID', user: 'Usuario', projects: 'Proyectos',
+          lastLogin: 'Último acceso', none: 'No hay usuarios que coincidan.', open: 'Abrir el usuario {name}',
+          unregisteredHint: 'Propietario de proyectos sin documento de usuario',
+          email: 'Email', providers: 'Proveedores de acceso', activeSessions: 'Sesiones activas', ownedProjects: 'Proyectos propios',
+        },
+        projects: {
+          search: 'Buscar proyectos', searchPlaceholder: 'Nombre, ID, host o propietario', deleted: 'Eliminados', system: 'De sistema',
+          name: 'Proyecto', owners: 'Propietarios', hosts: 'Hosts', routers: 'Routers', apiKeys: 'API keys',
+          none: 'No hay proyectos que coincidan.', open: 'Abrir el proyecto {name}', auth: 'Autenticación', apiKeysEnabled: 'API keys activas',
+        },
+        routers: {
+          title: 'Hosts y routers', type: 'Tipo', hosts: 'Hosts', paths: 'Rutas', target: 'Destino', headers: 'Cabeceras',
+          unverified: 'sin verificar', in: 'entrada', out: 'salida', none: 'Sin routers.',
+          hint: 'Solo se muestran los nombres de las cabeceras y el destino sin credenciales.',
+        },
+        keys: {
+          title: 'API keys', name: 'Nombre', owner: 'Creada por', secrets: 'Secretos', hostRules: 'Reglas de host',
+          secretsCount: '{active} activos · {revoked} revocados', none: 'Sin API keys.',
+          hint: 'Nunca se muestran la clave ni los secretos: solo sus metadatos.',
+        },
+        config: { title: 'Configuración', none: 'Sin claves de configuración.', unavailable: 'No disponible en este Glue.' },
+        secrets: { title: 'Secretos', none: 'Sin secretos.', hidden: 'valor oculto' },
+        usage: {
+          title: 'Uso del mes', since: 'Desde el {date}.', service: 'Servicio', meter: 'Medidor', quantity: 'Cantidad',
+          none: 'Sin uso registrado.', error: 'No se ha podido leer el uso.',
+        },
+        resources: {
+          title: 'Recursos por servicio', refresh: 'Actualizar', retry: 'Reintentar', loading: 'Consultando los servicios…',
+          hint: 'Glue pregunta a cada servicio de la plataforma; si alguno falla, el resto se muestra igualmente.',
+          noServices: 'No hay servicios de plataforma configurados.',
+          unsupported: 'Este servicio todavía no implementa el contrato de recursos de administración.',
+          failed: 'El servicio no ha respondido: {error}', truncated: 'lista truncada', empty: 'Sin recursos en este servicio.',
+          showAll: 'Ver los {count} recursos', showLess: 'Ver menos',
+          kind: 'Tipo', name: 'Nombre', details: 'Detalles', size: 'Tamaño', statusCol: 'Estado', open: 'Abrir', in: 'en',
+          status: { ok: 'ok', unsupported: 'no disponible', error: 'error' },
+        },
+      },
+    };
+    const LANG = 'es';
+    function t(key, vars) {
+      let v = key.split('.').reduce((o, k) => (o && o[k] !== undefined ? o[k] : undefined), MESSAGES[LANG]);
+      if (typeof v !== 'string') return key;
+      if (vars) v = v.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? vars[k] : m));
+      return v;
+    }
+
+    const dateFmt = new Intl.DateTimeFormat(LANG, { dateStyle: 'medium', timeStyle: 'short' });
+    const numFmt = new Intl.NumberFormat(LANG, { maximumFractionDigits: 2 });
+    function date(s) {
+      if (!s) return '—';
+      const d = new Date(s);
+      return isNaN(d) ? '—' : dateFmt.format(d);
+    }
+    function bytes(n) {
+      if (n == null || isNaN(n)) return '—';
+      const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+      let i = 0;
+      while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+      return numFmt.format(n) + ' ' + units[i];
+    }
+    // only absolute http(s) links (Glue already filters them)
+    function safe(url) {
+      return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : '';
+    }
+
+    // admin API: same origin (Glue serves /v1/admin/ on the console host)
+    const API = '/v1/admin';
+    class HTTPError extends Error {
+      constructor(status, body) { super('HTTP ' + status); this.status = status; this.body = body; }
+    }
+    function api(path) {
+      return fetch(API + path, { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' })
+        .then((resp) => resp.json().catch(() => null).then((body) => {
+          if (!resp.ok) throw new HTTPError(resp.status, body);
+          return body;
+        }));
+    }
+
+    function parseRoute() {
+      const parts = (location.hash.replace(/^#\/?/, '') || 'users').split('/').map(decodeURIComponent);
+      if (parts[0] === 'projects') return parts[1] ? { name: 'project', id: parts[1] } : { name: 'projects' };
+      return parts[1] ? { name: 'user', id: parts[1] } : { name: 'users' };
+    }
+
+    const ProjectTable = {
+      props: ['items', 't', 'date', 'enc', 'go'],
+      template: `
+        <div class="hola-table-wrap">
+          <table class="hola-table">
+            <thead><tr>
+              <th scope="col">{{ t('projects.name') }}</th>
+              <th scope="col" class="adm-hide-sm">{{ t('projects.owners') }}</th>
+              <th scope="col" class="adm-hide-sm">{{ t('projects.hosts') }}</th>
+              <th scope="col" class="is-num">{{ t('projects.routers') }}</th>
+              <th scope="col" class="is-num">{{ t('projects.apiKeys') }}</th>
+              <th scope="col">{{ t('common.created') }}</th>
+            </tr></thead>
+            <tbody>
+              <tr v-for="p in items" :key="p.id" class="adm-row-link" tabindex="0" :aria-label="t('projects.open', { name: p.name || p.id })"
+                  @click="go('#/projects/' + enc(p.id))" @keydown.enter="go('#/projects/' + enc(p.id))">
+                <td>
+                  <div class="hola-row">
+                    <a :href="'#/projects/' + enc(p.id)" @click.stop>{{ p.name || p.id }}</a>
+                    <span v-if="p.deleted" class="hola-badge hola-badge--danger">{{ t('badges.deleted') }}</span>
+                    <span v-if="p.system" class="hola-badge hola-badge--info">{{ t('badges.system') }}</span>
+                  </div>
+                  <div class="hola-mono hola-small hola-muted hola-truncate">{{ p.id }}</div>
+                </td>
+                <td class="adm-hide-sm"><span class="adm-chips"><span v-for="o in p.owners" :key="o.id" class="hola-badge">{{ o.nick || o.id }}</span></span></td>
+                <td class="hola-mono hola-small adm-hide-sm">
+                  <span v-if="p.hosts.length">{{ p.hosts[0] }}</span><span v-if="p.hosts.length > 1" class="hola-muted"> +{{ p.hosts.length - 1 }}</span><span v-if="!p.hosts.length">—</span>
+                </td>
+                <td class="is-num">{{ p.routers }}</td>
+                <td class="is-num">{{ p.api_keys }}</td>
+                <td class="adm-nowrap">{{ date(p.created) }}</td>
+              </tr>
+              <tr v-if="!items.length"><td colspan="6" class="adm-empty-cell">{{ t('projects.none') }}</td></tr>
+            </tbody>
+          </table>
+        </div>`,
+    };
+
+    const app = Vue.createApp({
+      data() {
+        return {
+          state: 'loading', // loading | signedout | forbidden | ready
+          PREVIEW: 10, // resources shown per service before "Ver los N recursos"
+          route: parseRoute(),
+          error: '',
+          users: { q: '', items: [], total: 0, offset: 0, limit: 50, loading: false, warnings: [] },
+          projects: { q: '', deleted: 'include', system: 'include', items: [], total: 0, offset: 0, limit: 50, loading: false },
+          user: null,
+          project: null,
+          resources: { loading: false, error: '', services: [] },
+          timer: null,
+          seq: 0,
+        };
+      },
+      computed: {
+        section() { return this.route.name === 'project' || this.route.name === 'projects' ? 'projects' : 'users'; },
+        loginURL() { return window.HolaUI ? HolaUI.loginURL() : '/auth/login'; },
+      },
+      mounted() {
+        window.addEventListener('hashchange', () => { this.route = parseRoute(); this.load(); });
+        document.addEventListener('hola-user-change', (e) => this.applyUser(e.detail.user));
+        const ready = window.HolaUI ? HolaUI.ready() : Promise.resolve({ user: null });
+        ready.then((r) => this.applyUser(r && r.user)).catch(() => this.applyUser(null));
+      },
+      methods: {
+        t, date, bytes, safe,
+        number(n) { return numFmt.format(n); },
+        enc: encodeURIComponent,
+        go(hash) { location.hash = hash; },
+        range(list) {
+          return { from: list.total ? list.offset + 1 : 0, to: Math.min(list.offset + list.limit, list.total), total: list.total };
+        },
+        statusBadge(s) { return s === 'ok' ? 'hola-badge--success' : s === 'error' ? 'hola-badge--danger' : ''; },
+        debounced(fn) { clearTimeout(this.timer); this.timer = setTimeout(fn, 300); },
+        applyUser(user) {
+          const prev = this.state;
+          if (!user) this.state = 'signedout';
+          else if (!user.platform_admin) this.state = 'forbidden';
+          else this.state = 'ready';
+          if (this.state === 'ready' && prev !== 'ready') this.load();
+        },
+        fail(err) {
+          if (err && err.status === 401) { this.state = 'signedout'; return; }
+          if (err && err.status === 403) { this.state = 'forbidden'; return; }
+          const msg = err && err.body && err.body.error && err.body.error.message;
+          this.error = err && err.status ? t('common.error', { status: err.status + (msg ? ': ' + msg : '') }) : t('common.network');
+        },
+        load() {
+          if (this.state !== 'ready') return;
+          this.error = '';
+          const r = this.route;
+          document.title = t('nav.' + this.section) + ' · ' + t('title');
+          if (r.name === 'users') this.loadUsers(this.users.offset);
+          else if (r.name === 'projects') this.loadProjects(this.projects.offset);
+          else if (r.name === 'user') this.loadUser(r.id);
+          else if (r.name === 'project') this.loadProject(r.id);
+        },
+        loadUsers(offset) {
+          const l = this.users;
+          const seq = ++this.seq;
+          l.loading = true;
+          const q = new URLSearchParams({ q: l.q.trim(), offset: Math.max(0, offset), limit: l.limit });
+          api('/users?' + q).then((page) => {
+            if (seq !== this.seq) return;
+            Object.assign(l, { items: page.items, total: page.total, offset: page.offset, warnings: page.warnings || [] });
+          }).catch(this.fail).finally(() => { l.loading = false; });
+        },
+        loadProjects(offset) {
+          const l = this.projects;
+          const seq = ++this.seq;
+          l.loading = true;
+          const q = new URLSearchParams({ q: l.q.trim(), deleted: l.deleted, system: l.system, offset: Math.max(0, offset), limit: l.limit });
+          api('/projects?' + q).then((page) => {
+            if (seq !== this.seq) return;
+            Object.assign(l, { items: page.items, total: page.total, offset: page.offset });
+          }).catch(this.fail).finally(() => { l.loading = false; });
+        },
+        loadUser(id) {
+          this.user = null;
+          api('/users/' + encodeURIComponent(id)).then((u) => {
+            this.user = u;
+            document.title = (u.nick || u.id) + ' · ' + t('title');
+          }).catch(this.fail);
+        },
+        loadProject(id) {
+          this.project = null;
+          this.resources = { loading: false, error: '', services: [] };
+          api('/projects/' + encodeURIComponent(id)).then((p) => {
+            this.project = p;
+            document.title = (p.name || p.id) + ' · ' + t('title');
+            this.loadResources();
+          }).catch(this.fail);
+        },
+        loadResources() {
+          if (!this.project) return;
+          const id = this.project.id;
+          this.resources.loading = true;
+          this.resources.error = '';
+          api('/projects/' + encodeURIComponent(id) + '/resources').then((r) => {
+            if (!this.project || this.project.id !== id) return;
+            this.resources.services = r.services.map((s) => Object.assign({ reloading: false, expanded: false }, s));
+          }).catch((err) => {
+            this.resources.error = err && err.status ? t('common.error', { status: err.status }) : t('common.network');
+          }).finally(() => { this.resources.loading = false; });
+        },
+        reloadService(s) {
+          const id = this.project.id;
+          s.reloading = true;
+          api('/projects/' + encodeURIComponent(id) + '/resources?service=' + encodeURIComponent(s.id)).then((r) => {
+            const fresh = r.services[0];
+            if (fresh) Object.assign(s, fresh);
+          }).catch((err) => {
+            Object.assign(s, { status: 'error', error: err && err.status ? 'HTTP ' + err.status : t('common.network'), resources: [] });
+          }).finally(() => { s.reloading = false; });
+        },
+      },
+    });
+    app.component('project-table', ProjectTable);
+    const mount = () => app.mount('#admin');
+    if (window.HolaUI) HolaUI.ready().then(mount, mount); else mount();
+  })();
+</script>
+</body>
+</html>

@@ -455,6 +455,8 @@
 </head>
 <body class="hola-page">
   <hola-shell service="console" layout="app" allow-no-project>
+  <!-- platform admins only (/auth/me platform_admin): see admin.html -->
+  <a slot="actions" id="hc-admin-link" class="hola-btn hola-btn--ghost hola-btn--sm" href="admin.html" style="display: none;">Administración</a>
   <div id="app" v-cloak>
     <div v-if="user === 'loading'" class="hola-loading hc-state" role="status">
       <span class="hola-spinner">Validando sesión…</span>
@@ -1418,6 +1420,14 @@
         },
       },
     });
+    // "Administración" in the bar for platform admins (Glue adds
+    // platform_admin to /auth/me only on platform hosts)
+    function showAdminLink(user) {
+      document.getElementById('hc-admin-link').style.display = user && user.platform_admin === true ? '' : 'none';
+    }
+    document.addEventListener('hola-user-change', (event) => showAdminLink(event.detail.user));
+    HolaUI.ready().then((r) => showAdminLink(r && r.user), () => showAdminLink(null));
+
     app.config.globalProperties.holaURL = window.holaURL;
     app.use(router);
     Promise.all([router.isReady(), HolaUI.ready()]).then(() => {
