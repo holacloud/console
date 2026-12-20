@@ -673,7 +673,7 @@
                   @keydown.enter.prevent="selectProject(p)"
                 >
                   <div class="hola-card__body">
-                    <div class="hc-project-card__title">{{ p.name || p.id }}</div>
+                    <div class="hc-project-card__title">{{ p.name || p.id }} <span v-if="p.suspended" class="hola-badge hola-badge--warning">suspendido</span></div>
                     <div class="hc-project-card__meta">
                       <span class="hola-truncate">{{ p.id }}</span>
                       <span
@@ -692,6 +692,9 @@
             </div>
 
             <div v-else class="hc-surface">
+              <div v-if="project && project.suspended" class="hola-alert hola-alert--warning" role="status" style="margin: 0 0 var(--hola-space-3);">
+                <p><strong>Proyecto suspendido.</strong> La administración de hola.cloud ha suspendido este proyecto: sus hosts muestran un aviso de suspensión y sus claves de API no funcionan. Puedes consultarlo, pero no cambiarlo. Escribe a soporte si crees que es un error.</p>
+              </div>
               <div class="hc-tabs" role="tablist" aria-label="Paneles abiertos">
                 <button
                   v-for="(t, i) in tabs"

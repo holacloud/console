@@ -42,6 +42,15 @@
     .adm-chips { display: flex; flex-wrap: wrap; gap: var(--hola-space-1); }
     .adm-nowrap { white-space: nowrap; }
     .adm-empty-cell { color: var(--hola-color-text-muted); text-align: center; }
+    .adm-actions { display: flex; flex-wrap: wrap; gap: var(--hola-space-2); align-items: center; }
+    .adm-dialog { width: min(520px, calc(100vw - 32px)); }
+    .adm-dialog .hola-field { margin-bottom: var(--hola-space-3); }
+    .adm-dialog .hola-textarea { min-height: 72px; }
+    .adm-dialog ul { margin: 0 0 var(--hola-space-3); padding-left: var(--hola-space-5); font-size: var(--hola-text-sm); }
+    .adm-reason { white-space: pre-wrap; overflow-wrap: break-word; }
+    .adm-audit-action { min-width: 220px; max-width: 420px; }
+    .adm-rid { max-width: 180px; }
+    .adm-audit-target { max-width: 240px; }
     @media (max-width: 720px) {
       .adm-hide-sm { display: none; }
       .adm-dl { grid-template-columns: 1fr; gap: 2px; }
@@ -73,7 +82,7 @@
           <p class="hola-page-header__subtitle">{{ t('subtitle') }}</p>
         </div>
         <div class="hola-page-header__actions">
-          <span class="hola-badge hola-badge--info">{{ t('readOnly') }}</span>
+          <span class="hola-badge hola-badge--info" :title="t('auditedHint')">{{ t('audited') }}</span>
           <a class="hola-btn hola-btn--ghost hola-btn--sm" href="./">{{ t('access.backToConsole') }}</a>
         </div>
       </div>
@@ -81,10 +90,14 @@
       <nav class="adm-tabs" :aria-label="t('nav.label')">
         <a class="adm-tab" href="#/users" :aria-current="section === 'users' ? 'page' : null">{{ t('nav.users') }}</a>
         <a class="adm-tab" href="#/projects" :aria-current="section === 'projects' ? 'page' : null">{{ t('nav.projects') }}</a>
+        <a class="adm-tab" href="#/audit" :aria-current="section === 'audit' ? 'page' : null">{{ t('nav.audit') }}</a>
       </nav>
 
       <div v-if="error" class="hola-alert hola-alert--danger" role="alert" style="margin-bottom: var(--hola-space-4);">
         <p>{{ error }}</p>
+      </div>
+      <div v-if="notice" class="hola-alert hola-alert--success" role="status" style="margin-bottom: var(--hola-space-4);">
+        <p>{{ notice }}</p>
       </div>
 
       <!-- users list -->
@@ -117,7 +130,7 @@
                     <span class="adm-avatar" v-else aria-hidden="true"></span>
                     <span class="hola-truncate"><a :href="'#/users/' + enc(u.id)" @click.stop>{{ u.nick || u.id }}</a></span>
                     <span v-if="u.platform_admin" class="hola-badge hola-badge--primary">{{ t('badges.admin') }}</span>
-                    <span v-if="u.banned" class="hola-badge hola-badge--danger">{{ t('badges.banned') }}</span>
+                    <span v-if="u.banned" class="hola-badge hola-badge--danger">{{ t('state.banned') }}</span>
                     <span v-if="!u.registered" class="hola-badge" :title="t('users.unregisteredHint')">{{ t('badges.unregistered') }}</span>
                   </div>
                 </td>
@@ -154,10 +167,14 @@
                   <h2 id="user-title" style="margin: 0;">{{ user.nick || user.id }}</h2>
                   <div class="hola-row">
                     <span v-if="user.platform_admin" class="hola-badge hola-badge--primary">{{ t('badges.admin') }}</span>
-                    <span v-if="user.banned" class="hola-badge hola-badge--danger">{{ t('badges.banned') }}</span>
+                    <span v-if="user.banned" class="hola-badge hola-badge--danger">{{ t('state.banned') }}</span>
                     <span v-if="!user.registered" class="hola-badge">{{ t('badges.unregistered') }}</span>
                   </div>
                 </div>
+              </div>
+              <div v-if="user.banned" class="hola-alert hola-alert--danger" role="status">
+                <p><strong>{{ t('ban.title') }}</strong> {{ t('ban.since', { date: date(user.ban && user.ban.at), by: user.ban && user.ban.by ? (user.ban.by.nick || user.ban.by.id) : '—' }) }}</p>
+                <p v-if="user.ban && user.ban.reason" class="adm-reason">{{ t('actions.reasonLabel') }}: {{ user.ban.reason }}</p>
               </div>
               <dl class="adm-dl">
                 <dt>{{ t('common.id') }}</dt><dd class="hola-mono">{{ user.id }}</dd>
@@ -168,6 +185,15 @@
                 <dt>{{ t('users.lastLogin') }}</dt><dd>{{ date(user.last_login) }}</dd>
                 <dt>{{ t('users.activeSessions') }}</dt><dd>{{ user.active_sessions }}</dd>
               </dl>
+              <div class="adm-actions">
+                <template v-if="!user.platform_admin && user.id !== me">
+                  <button v-if="!user.banned" class="hola-btn hola-btn--danger hola-btn--sm" type="button" @click="openAction('user', 'ban')">{{ t('actions.ban.button') }}</button>
+                  <button v-else class="hola-btn hola-btn--sm" type="button" @click="openAction('user', 'unban')">{{ t('actions.unban.button') }}</button>
+                </template>
+                <span v-else class="hola-hint" style="margin: 0;">{{ t('actions.adminsProtected') }}</span>
+                <span class="hola-spacer"></span>
+                <a class="hola-btn hola-btn--ghost hola-btn--sm" :href="'#/audit/' + enc(user.id)">{{ t('audit.forTarget') }}</a>
+              </div>
             </div>
           </div>
           <div class="adm-section">
@@ -223,7 +249,13 @@
               <div class="hola-row">
                 <h2 id="project-title" style="margin: 0;">{{ project.name || project.id }}</h2>
                 <span v-if="project.deleted" class="hola-badge hola-badge--danger">{{ t('badges.deleted') }}</span>
+                <span v-if="project.suspended" class="hola-badge hola-badge--warning">{{ t('state.suspended') }}</span>
                 <span v-if="project.system" class="hola-badge hola-badge--info">{{ t('badges.system') }}</span>
+              </div>
+              <div v-if="project.suspended" class="hola-alert hola-alert--warning" role="status">
+                <p><strong>{{ t('suspension.title') }}</strong> {{ t('suspension.since', { date: date(project.suspension && project.suspension.at), by: project.suspension && project.suspension.by ? (project.suspension.by.nick || project.suspension.by.id) : '—' }) }}</p>
+                <p v-if="project.suspension && project.suspension.reason" class="adm-reason">{{ t('actions.reasonLabel') }}: {{ project.suspension.reason }}</p>
+                <p class="hola-small">{{ t('suspension.effects') }}</p>
               </div>
               <dl class="adm-dl">
                 <dt>{{ t('common.id') }}</dt><dd class="hola-mono">{{ project.id }}</dd>
@@ -235,6 +267,18 @@
                 <dt>{{ t('projects.apiKeysEnabled') }}</dt><dd>{{ project.api_keys_enabled ? t('common.yes') : t('common.no') }}</dd>
                 <dt>{{ t('projects.hosts') }}</dt><dd><span class="adm-chips"><span v-for="h in project.hosts" :key="h" class="hola-badge hola-badge--mono">{{ h }}</span><span v-if="!project.hosts.length">—</span></span></dd>
               </dl>
+              <div class="adm-actions">
+                <template v-if="!project.system">
+                  <template v-if="!project.deleted">
+                    <button v-if="!project.suspended" class="hola-btn hola-btn--sm" type="button" @click="openAction('project', 'suspend')">{{ t('actions.suspend.button') }}</button>
+                    <button v-else class="hola-btn hola-btn--sm" type="button" @click="openAction('project', 'resume')">{{ t('actions.resume.button') }}</button>
+                  </template>
+                  <button class="hola-btn hola-btn--danger hola-btn--sm" type="button" @click="openAction('project', 'delete')">{{ project.deleted ? t('actions.delete.retry') : t('actions.delete.button') }}</button>
+                </template>
+                <span v-else class="hola-hint" style="margin: 0;">{{ t('actions.systemProtected') }}</span>
+                <span class="hola-spacer"></span>
+                <a class="hola-btn hola-btn--ghost hola-btn--sm" :href="'#/audit/' + enc(project.id)">{{ t('audit.forTarget') }}</a>
+              </div>
             </div>
           </div>
 
@@ -373,7 +417,110 @@
           </div>
         </template>
       </section>
+
+      <!-- audit log -->
+      <section v-else-if="route.name === 'audit'" aria-labelledby="audit-title">
+        <h2 id="audit-title" class="hola-visually-hidden">{{ t('nav.audit') }}</h2>
+        <p class="hola-hint">{{ t('audit.hint') }}</p>
+        <form class="adm-filters" role="search" @submit.prevent="loadAudit(false)">
+          <div class="hola-field adm-search">
+            <label class="hola-label" for="audit-target">{{ t('audit.target') }}</label>
+            <input id="audit-target" class="hola-input" type="search" v-model="audit.target" :placeholder="t('audit.targetPlaceholder')" @change="loadAudit(false)" />
+          </div>
+          <div class="hola-field">
+            <label class="hola-label" for="audit-actor">{{ t('audit.actor') }}</label>
+            <input id="audit-actor" class="hola-input" type="search" v-model="audit.actor" :placeholder="t('audit.actorPlaceholder')" @change="loadAudit(false)" />
+          </div>
+          <div class="hola-field">
+            <label class="hola-label" for="audit-action">{{ t('audit.action') }}</label>
+            <select id="audit-action" class="hola-select" v-model="audit.action" @change="loadAudit(false)">
+              <option value="">{{ t('filters.include') }}</option>
+              <option v-for="a in AUDIT_ACTIONS" :key="a" :value="a">{{ t('audit.actions.' + a) }}</option>
+            </select>
+          </div>
+          <button class="hola-btn" type="submit" :disabled="audit.loading">{{ t('audit.search') }}</button>
+        </form>
+        <div v-if="audit.loading && !audit.items.length" class="hola-loading" role="status"><span class="hola-spinner">{{ t('common.loading') }}</span></div>
+        <div v-else class="hola-table-wrap">
+          <table class="hola-table hola-table--compact">
+            <thead><tr>
+              <th scope="col">{{ t('audit.when') }}</th>
+              <th scope="col">{{ t('audit.actor') }}</th>
+              <th scope="col">{{ t('audit.action') }}</th>
+              <th scope="col">{{ t('audit.target') }}</th>
+              <th scope="col">{{ t('audit.result') }}</th>
+              <th scope="col" class="adm-hide-sm">{{ t('audit.details') }}</th>
+            </tr></thead>
+            <tbody>
+              <tr v-for="e in audit.items" :key="e.id">
+                <td class="adm-nowrap">{{ date(e.time) }}</td>
+                <td><a :href="'#/users/' + enc(e.actor)">{{ e.actor_nick || e.actor }}</a></td>
+                <td class="adm-audit-action">
+                  {{ t('audit.actions.' + e.action) }}
+                  <div v-if="e.reason" class="hola-small hola-muted adm-reason">{{ t('actions.reasonLabel') }}: {{ e.reason }}</div>
+                </td>
+                <td class="adm-audit-target">
+                  <a class="hola-truncate" style="display: block;" :title="e.target" :href="(e.target_type === 'project' ? '#/projects/' : '#/users/') + enc(e.target)">{{ e.target_name || e.target }}</a>
+                  <div v-if="e.target_name" class="hola-mono hola-small hola-muted hola-truncate">{{ e.target }}</div>
+                </td>
+                <td>
+                  <span :class="['hola-badge', resultBadge(e.result)]">{{ t('audit.results.' + e.result) }}</span>
+                  <div v-if="e.error" class="hola-mono hola-small hola-muted">{{ e.error }}</div>
+                </td>
+                <td class="hola-small adm-hide-sm">
+                  <span v-for="(v, k) in (e.details || {})" :key="k" class="adm-nowrap">{{ k }}: <span class="hola-mono">{{ Array.isArray(v) ? v.join(', ') : v }}</span>&nbsp; </span>
+                  <div v-if="e.request_id" class="hola-mono hola-muted hola-truncate adm-rid" :title="t('audit.requestId') + ': ' + e.request_id">{{ e.request_id }}</div>
+                </td>
+              </tr>
+              <tr v-if="!audit.items.length"><td colspan="6" class="adm-empty-cell">{{ t('audit.none') }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-if="audit.next" style="margin-top: var(--hola-space-3);">
+          <button class="hola-btn hola-btn--sm" type="button" :disabled="audit.loading" @click="loadAudit(true)">{{ t('audit.more') }}</button>
+        </p>
+      </section>
     </template>
+
+    <!-- confirmation of an admin action -->
+    <dialog ref="dialog" class="hola-dialog adm-dialog" aria-labelledby="action-title" @close="action = null">
+      <form v-if="action" @submit.prevent="runAction" novalidate>
+        <h2 id="action-title" class="hola-dialog__title">{{ t('actions.' + action.op + '.title', { name: action.name }) }}</h2>
+        <p>{{ t('actions.' + action.op + '.text') }}</p>
+        <template v-if="action.op === 'delete'">
+          <p class="hola-small"><strong>{{ t('actions.delete.resources') }}</strong></p>
+          <ul v-if="resources.services.length">
+            <li v-for="s in resources.services" :key="s.id">
+              {{ s.service }}:
+              <template v-if="s.status === 'ok'">{{ totals(s) }}</template>
+              <span v-else class="hola-muted">{{ s.status === 'unsupported' ? t('actions.delete.unsupported') : t('actions.delete.uncounted') }}</span>
+            </li>
+          </ul>
+          <p v-else class="hola-small hola-muted">{{ resources.loading ? t('resources.loading') : t('actions.delete.noCounts') }}</p>
+          <p class="hola-small hola-muted">{{ t('actions.delete.kept') }}</p>
+        </template>
+        <div class="hola-field">
+          <label class="hola-label" for="action-reason">{{ t('actions.reasonLabel') }}</label>
+          <textarea id="action-reason" ref="reason" class="hola-textarea" v-model="action.reason" maxlength="500" required
+                    :aria-invalid="action.tried && !action.reason.trim() ? 'true' : null" aria-describedby="action-reason-hint"></textarea>
+          <p id="action-reason-hint" class="hola-hint">{{ t('actions.reasonHint') }}</p>
+          <p v-if="action.tried && !action.reason.trim()" class="hola-error-text">{{ t('actions.reasonRequired') }}</p>
+        </div>
+        <div v-if="action.needsConfirm" class="hola-field">
+          <label class="hola-label" for="action-confirm">{{ t('actions.confirmLabel', { name: action.name }) }}</label>
+          <input id="action-confirm" class="hola-input" v-model="action.confirm" autocomplete="off" spellcheck="false" required
+                 :aria-invalid="action.tried && !confirmOK ? 'true' : null" />
+          <p v-if="action.tried && !confirmOK" class="hola-error-text">{{ t('actions.confirmMismatch') }}</p>
+        </div>
+        <div v-if="action.error" class="hola-alert hola-alert--danger" role="alert"><p>{{ action.error }}</p></div>
+        <div class="hola-form__actions">
+          <button class="hola-btn" type="button" @click="closeAction">{{ t('actions.cancel') }}</button>
+          <button :class="['hola-btn', action.danger ? 'hola-btn--danger' : 'hola-btn--primary']" type="submit" :disabled="action.busy || (action.tried && (!action.reason.trim() || !confirmOK))">
+            {{ action.busy ? t('actions.working') : t('actions.' + action.op + '.confirm') }}
+          </button>
+        </div>
+      </form>
+    </dialog>
   </main>
 </hola-shell>
 
@@ -388,7 +535,9 @@
         title: 'Administración de la plataforma',
         subtitle: 'Usuarios, proyectos y recursos de todos los servicios de hola.cloud.',
         readOnly: 'Solo lectura',
-        nav: { label: 'Secciones de administración', users: 'Usuarios', projects: 'Proyectos' },
+        audited: 'Todo queda registrado',
+        auditedHint: 'Cada consulta de detalle y cada acción se guarda en el registro de auditoría.',
+        nav: { label: 'Secciones de administración', users: 'Usuarios', projects: 'Proyectos', audit: 'Auditoría' },
         access: {
           signedOutTitle: 'Inicia sesión',
           signedOutText: 'La administración de la plataforma necesita una sesión de administrador.',
@@ -432,6 +581,73 @@
           title: 'Uso del mes', since: 'Desde el {date}.', service: 'Servicio', meter: 'Medidor', quantity: 'Cantidad',
           none: 'Sin uso registrado.', error: 'No se ha podido leer el uso.',
         },
+        // admin actions (suspend, resume, delete, ban, unban) and the audit log
+        state: { suspended: 'suspendido', banned: 'bloqueado' },
+        suspension: {
+          title: 'Proyecto suspendido.', since: 'Desde el {date}, por {by}.',
+          effects: 'Sus hosts responden 503, sus claves de API y credenciales de carga no funcionan y los propietarios solo pueden consultarlo.',
+        },
+        ban: { title: 'Usuario bloqueado.', since: 'Desde el {date}, por {by}.' },
+        actions: {
+          reasonLabel: 'Motivo', reasonHint: 'Obligatorio. Queda en el registro de auditoría; no escribas secretos.',
+          reasonRequired: 'Escribe el motivo.', confirmLabel: 'Escribe «{name}» para confirmar',
+          confirmMismatch: 'No coincide con el nombre.', cancel: 'Cancelar', working: 'Aplicando…',
+          adminsProtected: 'No se puede bloquear a un administrador de la plataforma ni a ti mismo.',
+          systemProtected: 'Los proyectos de sistema no se pueden suspender ni eliminar.',
+          suspend: {
+            button: 'Suspender proyecto', title: '¿Suspender el proyecto «{name}»?', confirm: 'Suspender',
+            text: 'Sus hosts responderán 503, Glue rechazará sus claves de API y credenciales de carga, y los propietarios solo podrán consultarlo. Se puede reactivar en cualquier momento.',
+            done: 'Proyecto «{name}» suspendido.', noop: 'El proyecto «{name}» ya estaba suspendido.',
+          },
+          resume: {
+            button: 'Reactivar proyecto', title: '¿Reactivar el proyecto «{name}»?', confirm: 'Reactivar',
+            text: 'Sus hosts, claves de API y credenciales de carga volverán a funcionar.',
+            done: 'Proyecto «{name}» reactivado.', noop: 'El proyecto «{name}» no estaba suspendido.',
+          },
+          delete: {
+            button: 'Eliminar proyecto', retry: 'Repetir la limpieza', title: '¿Eliminar el proyecto «{name}»?', confirm: 'Eliminar',
+            text: 'Se elimina el proyecto, se revocan todas sus claves de API y se liberan sus hosts. Esta acción no se puede deshacer.',
+            resources: 'Recursos en otros servicios:', uncounted: 'no ha respondido', unsupported: 'no informa de sus recursos todavía',
+            noCounts: 'No hay recuentos de recursos.', kept: 'Estos recursos no se eliminan: quedan en cada servicio.',
+            done: 'Proyecto «{name}» eliminado: {keys} claves de API revocadas, {hosts} hosts liberados.',
+            noop: 'El proyecto «{name}» ya estaba eliminado: {keys} claves de API revocadas, {hosts} hosts liberados.',
+          },
+          ban: {
+            button: 'Bloquear usuario', title: '¿Bloquear al usuario «{name}»?', confirm: 'Bloquear',
+            text: 'Se cerrarán todas sus sesiones en todos los hosts, no podrá iniciar sesión y Glue rechazará las claves de API que haya creado. Sus proyectos siguen activos: suspéndelos aparte si hace falta.',
+            done: 'Usuario «{name}» bloqueado: {sessions} sesiones cerradas.', noop: 'El usuario «{name}» ya estaba bloqueado.',
+          },
+          unban: {
+            button: 'Desbloquear usuario', title: '¿Desbloquear al usuario «{name}»?', confirm: 'Desbloquear',
+            text: 'Podrá volver a iniciar sesión y sus claves de API volverán a funcionar. Las sesiones cerradas no se recuperan.',
+            done: 'Usuario «{name}» desbloqueado.', noop: 'El usuario «{name}» no estaba bloqueado.',
+          },
+          errors: {
+            conflict: 'Otro cambio se ha aplicado a la vez. Revisa el estado actual y vuelve a intentarlo.',
+            cannot_ban_admin: 'No se puede bloquear a un administrador de la plataforma.',
+            cannot_ban_self: 'No puedes bloquearte a ti mismo.',
+            system_project: 'Los proyectos de sistema no se pueden suspender ni eliminar.',
+            project_deleted: 'El proyecto está eliminado.',
+            cleanup_incomplete: 'El proyecto está eliminado, pero la limpieza no ha terminado. Vuelve a intentarlo.',
+            confirmation_mismatch: 'La confirmación no coincide con el nombre.',
+            reason_required: 'Escribe el motivo.',
+            cross_origin: 'La petición no sale de la consola (origen distinto). Recarga la página.',
+            origin_required: 'La petición no sale de la consola (falta el origen). Recarga la página.',
+          },
+        },
+        audit: {
+          hint: 'Quién consultó o cambió qué, y cuándo. Lo más reciente primero.',
+          forTarget: 'Ver la auditoría', target: 'Objetivo', targetPlaceholder: 'ID de usuario o de proyecto',
+          actor: 'Administrador', actorPlaceholder: 'ID del administrador', action: 'Acción', search: 'Filtrar',
+          when: 'Fecha', result: 'Resultado', details: 'Detalles', requestId: 'ID de la petición',
+          none: 'No hay entradas.', more: 'Ver más',
+          results: { ok: 'hecho', noop: 'sin cambios', error: 'error' },
+          actions: {
+            'user.view': 'Consulta de usuario', 'project.view': 'Consulta de proyecto', 'project.resources.view': 'Consulta de recursos',
+            'project.suspend': 'Suspensión', 'project.resume': 'Reactivación', 'project.delete': 'Eliminación',
+            'user.ban': 'Bloqueo', 'user.unban': 'Desbloqueo',
+          },
+        },
         resources: {
           title: 'Recursos por servicio', refresh: 'Actualizar', retry: 'Reintentar', loading: 'Consultando los servicios…',
           hint: 'Glue pregunta a cada servicio de la plataforma; si alguno falla, el resto se muestra igualmente.',
@@ -447,6 +663,7 @@
     const LANG = 'es';
     function t(key, vars) {
       let v = key.split('.').reduce((o, k) => (o && o[k] !== undefined ? o[k] : undefined), MESSAGES[LANG]);
+      if (v === undefined && key.startsWith('audit.actions.')) v = MESSAGES[LANG].audit.actions[key.slice('audit.actions.'.length)];
       if (typeof v !== 'string') return key;
       if (vars) v = v.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? vars[k] : m));
       return v;
@@ -484,9 +701,23 @@
         }));
     }
 
+    // actions: JSON body, same origin (Glue checks Origin and the content type)
+    function apiPost(path, body) {
+      return fetch(API + path, {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }).then((resp) => resp.json().catch(() => null).then((data) => {
+        if (!resp.ok) throw new HTTPError(resp.status, data);
+        return data;
+      }));
+    }
+    const AUDIT_ACTIONS = ['project.suspend', 'project.resume', 'project.delete', 'user.ban', 'user.unban', 'project.view', 'project.resources.view', 'user.view'];
+
     function parseRoute() {
       const parts = (location.hash.replace(/^#\/?/, '') || 'users').split('/').map(decodeURIComponent);
       if (parts[0] === 'projects') return parts[1] ? { name: 'project', id: parts[1] } : { name: 'projects' };
+      if (parts[0] === 'audit') return { name: 'audit', target: parts[1] || '' };
       return parts[1] ? { name: 'user', id: parts[1] } : { name: 'users' };
     }
 
@@ -510,6 +741,7 @@
                   <div class="hola-row">
                     <a :href="'#/projects/' + enc(p.id)" @click.stop>{{ p.name || p.id }}</a>
                     <span v-if="p.deleted" class="hola-badge hola-badge--danger">{{ t('badges.deleted') }}</span>
+                    <span v-if="p.suspended" class="hola-badge hola-badge--warning">{{ t('state.suspended') }}</span>
                     <span v-if="p.system" class="hola-badge hola-badge--info">{{ t('badges.system') }}</span>
                   </div>
                   <div class="hola-mono hola-small hola-muted hola-truncate">{{ p.id }}</div>
@@ -540,16 +772,30 @@
           user: null,
           project: null,
           resources: { loading: false, error: '', services: [] },
+          audit: { target: '', actor: '', action: '', items: [], next: 0, loading: false },
+          AUDIT_ACTIONS,
+          action: null, // the action being confirmed in the dialog
+          notice: '',
+          me: '',
           timer: null,
           seq: 0,
         };
       },
       computed: {
-        section() { return this.route.name === 'project' || this.route.name === 'projects' ? 'projects' : 'users'; },
+        section() {
+          if (this.route.name === 'audit') return 'audit';
+          return this.route.name === 'project' || this.route.name === 'projects' ? 'projects' : 'users';
+        },
+        confirmOK() {
+          const a = this.action;
+          if (!a || !a.needsConfirm) return true;
+          const typed = a.confirm.trim();
+          return typed !== '' && (typed === a.name || typed === a.id);
+        },
         loginURL() { return window.HolaUI ? HolaUI.loginURL() : '/auth/login'; },
       },
       mounted() {
-        window.addEventListener('hashchange', () => { this.route = parseRoute(); this.load(); });
+        window.addEventListener('hashchange', () => { this.route = parseRoute(); this.notice = ''; this.load(); });
         document.addEventListener('hola-user-change', (e) => this.applyUser(e.detail.user));
         const ready = window.HolaUI ? HolaUI.ready() : Promise.resolve({ user: null });
         ready.then((r) => this.applyUser(r && r.user)).catch(() => this.applyUser(null));
@@ -566,6 +812,7 @@
         debounced(fn) { clearTimeout(this.timer); this.timer = setTimeout(fn, 300); },
         applyUser(user) {
           const prev = this.state;
+          this.me = (user && user.id) || '';
           if (!user) this.state = 'signedout';
           else if (!user.platform_admin) this.state = 'forbidden';
           else this.state = 'ready';
@@ -586,6 +833,7 @@
           else if (r.name === 'projects') this.loadProjects(this.projects.offset);
           else if (r.name === 'user') this.loadUser(r.id);
           else if (r.name === 'project') this.loadProject(r.id);
+          else if (r.name === 'audit') { this.audit.target = r.target; this.loadAudit(false); }
         },
         loadUsers(offset) {
           const l = this.users;
@@ -634,6 +882,83 @@
           }).catch((err) => {
             this.resources.error = err && err.status ? t('common.error', { status: err.status }) : t('common.network');
           }).finally(() => { this.resources.loading = false; });
+        },
+        resultBadge(r) { return r === 'ok' ? 'hola-badge--success' : r === 'error' ? 'hola-badge--danger' : ''; },
+        totals(s) {
+          const parts = Object.keys(s.totals || {}).map((k) => (k === 'bytes' ? bytes(s.totals[k]) : numFmt.format(s.totals[k]) + ' ' + k));
+          return parts.length ? parts.join(' · ') : t('resources.empty');
+        },
+        loadAudit(more) {
+          const a = this.audit;
+          const seq = ++this.seq;
+          a.loading = true;
+          const q = new URLSearchParams({ limit: 100 });
+          if (a.target.trim()) q.set('target', a.target.trim());
+          if (a.actor.trim()) q.set('actor', a.actor.trim());
+          if (a.action) q.set('action', a.action);
+          if (more && a.next) q.set('before', a.next);
+          document.title = t('nav.audit') + ' · ' + t('title');
+          api('/audit?' + q).then((page) => {
+            if (seq !== this.seq) return;
+            a.items = more ? a.items.concat(page.items) : page.items;
+            a.next = page.next_before || 0;
+          }).catch(this.fail).finally(() => { a.loading = false; });
+        },
+        openAction(kind, op) {
+          const target = kind === 'project' ? this.project : this.user;
+          if (!target) return;
+          const name = kind === 'project' ? (target.name || target.id) : (target.nick || target.id);
+          this.notice = '';
+          this.action = {
+            kind, op, id: target.id, name, reason: '', confirm: '', busy: false, error: '', tried: false,
+            needsConfirm: op === 'suspend' || op === 'delete' || op === 'ban',
+            danger: op === 'delete' || op === 'ban' || op === 'suspend',
+          };
+          if (op === 'delete' && !this.resources.services.length && !this.resources.loading) this.loadResources();
+          this.$nextTick(() => {
+            const d = this.$refs.dialog;
+            if (d && !d.open) d.showModal();
+            if (this.$refs.reason) this.$refs.reason.focus();
+          });
+        },
+        closeAction() {
+          const d = this.$refs.dialog;
+          if (d && d.open) d.close();
+          this.action = null;
+        },
+        runAction() {
+          const a = this.action;
+          if (!a || a.busy) return;
+          a.tried = true;
+          if (!a.reason.trim() || !this.confirmOK) return;
+          a.busy = true;
+          a.error = '';
+          const body = { reason: a.reason.trim() };
+          if (a.needsConfirm) body.confirm = a.confirm.trim();
+          const path = (a.kind === 'project' ? '/projects/' : '/users/') + encodeURIComponent(a.id) + '/' + a.op;
+          apiPost(path, body).then((res) => {
+            const vars = {
+              name: a.name,
+              keys: res.revoked_keys || 0,
+              hosts: (res.released_hosts || []).length,
+              sessions: res.closed_sessions || 0,
+            };
+            this.notice = t('actions.' + a.op + '.' + (res.changed ? 'done' : 'noop'), vars);
+            this.closeAction();
+            if (a.kind === 'project') this.loadProject(a.id); else this.loadUser(a.id);
+          }).catch((err) => {
+            a.busy = false;
+            const code = err && err.body && err.body.error && err.body.error.code;
+            if (err && (err.status === 401 || code === 'admin_required')) {
+              this.closeAction();
+              this.fail(err); // session gone or no longer an admin
+              return;
+            }
+            const known = code && t('actions.errors.' + code);
+            if (known && known !== 'actions.errors.' + code) a.error = known;
+            else if (err && err.status) a.error = t('common.error', { status: err.status + (err.body && err.body.error && err.body.error.message ? ': ' + err.body.error.message : '') });
+            else a.error = t('common.network');
+          });
         },
         reloadService(s) {
           const id = this.project.id;
