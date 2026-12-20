@@ -339,6 +339,10 @@
       border-bottom: 0;
     }
 
+    .hc-log-panel__header > span {
+      white-space: nowrap;
+    }
+
     .hc-log-panel__actions {
       display: flex;
       align-items: center;
@@ -549,15 +553,16 @@
         <header class="hc-topbar">
           <button
             type="button"
-            class="hola-btn hola-btn--ghost hola-btn--icon hc-topbar__menu"
-            aria-label="Alternar recursos del proyecto"
+            class="hola-btn hola-btn--sm hc-topbar__menu"
             :aria-expanded="isSidebarOpen ? 'true' : 'false'"
             @click="toggleSidebar"
             v-if="project || tricks.showtree"
           >
-            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M3 5h14M3 10h14M3 15h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.5" />
+              <path d="M6 3v10" stroke="currentColor" stroke-width="1.5" />
             </svg>
+            Recursos
           </button>
           <div class="hc-topbar__title">
             <h1>Panel de control</h1>
