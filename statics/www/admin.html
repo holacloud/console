@@ -90,6 +90,7 @@
       <nav class="adm-tabs" :aria-label="t('nav.label')">
         <a class="adm-tab" href="#/users" :aria-current="section === 'users' ? 'page' : null">{{ t('nav.users') }}</a>
         <a class="adm-tab" href="#/projects" :aria-current="section === 'projects' ? 'page' : null">{{ t('nav.projects') }}</a>
+        <a class="adm-tab" href="#/usage" :aria-current="section === 'usage' ? 'page' : null">{{ t('nav.usage') }}</a>
         <a class="adm-tab" href="#/audit" :aria-current="section === 'audit' ? 'page' : null">{{ t('nav.audit') }}</a>
       </nav>
 
@@ -192,6 +193,7 @@
                 </template>
                 <span v-else class="hola-hint" style="margin: 0;">{{ t('actions.adminsProtected') }}</span>
                 <span class="hola-spacer"></span>
+                <a class="hola-btn hola-btn--ghost hola-btn--sm" :href="'#/usage/user/' + enc(user.id)">{{ t('usageView.forUser') }}</a>
                 <a class="hola-btn hola-btn--ghost hola-btn--sm" :href="'#/audit/' + enc(user.id)">{{ t('audit.forTarget') }}</a>
               </div>
             </div>
@@ -277,6 +279,7 @@
                 </template>
                 <span v-else class="hola-hint" style="margin: 0;">{{ t('actions.systemProtected') }}</span>
                 <span class="hola-spacer"></span>
+                <a class="hola-btn hola-btn--ghost hola-btn--sm" :href="'#/usage/project/' + enc(project.id)">{{ t('usageView.forProject') }}</a>
                 <a class="hola-btn hola-btn--ghost hola-btn--sm" :href="'#/audit/' + enc(project.id)">{{ t('audit.forTarget') }}</a>
               </div>
             </div>
@@ -419,6 +422,80 @@
       </section>
 
       <!-- audit log -->
+      <!-- usage: platform, project or account (GET /v1/admin/usage) -->
+      <section v-else-if="route.name === 'usage'" aria-labelledby="usage-title">
+        <p v-if="route.scope"><a href="#/usage">← {{ t('nav.usage') }}</a></p>
+        <div class="adm-filters">
+          <div>
+            <h2 id="usage-title" style="margin: 0;">
+              <template v-if="route.scope === 'project'">{{ t('usageView.projectTitle', { name: usageName }) }}</template>
+              <template v-else-if="route.scope === 'user'">{{ t('usageView.userTitle', { name: usageName }) }}</template>
+              <template v-else>{{ t('usageView.platformTitle') }}</template>
+            </h2>
+            <p class="hola-hint" style="margin: 0;">{{ t('usageView.hint') }}</p>
+          </div>
+          <span class="hola-spacer"></span>
+          <div class="hola-field">
+            <label class="hola-label" for="usage-month">{{ t('usageView.month') }}</label>
+            <select id="usage-month" class="hola-select" v-model.number="usage.back" @change="loadUsage">
+              <option v-for="m in usageMonths" :key="m.back" :value="m.back">{{ m.name }}</option>
+            </select>
+          </div>
+          <button class="hola-btn hola-btn--sm" type="button" :disabled="usage.loading" @click="loadUsage">{{ t('resources.refresh') }}</button>
+        </div>
+        <div v-if="usage.loading && !usage.month" class="hola-loading" role="status"><span class="hola-spinner">{{ t('common.loading') }}</span></div>
+        <template v-else-if="usage.month">
+          <div class="adm-actions" style="margin-bottom: var(--hola-space-4);">
+            <template v-if="route.scope === 'project' && usage.month.projects.length">
+              <a :href="'#/projects/' + enc(route.id)">{{ t('usageView.openProject') }}</a>
+              <span>·</span>
+              <span>{{ t('usageView.account') }}: <a :href="'#/usage/user/' + enc(usage.month.projects[0].account.id)">{{ usage.month.projects[0].account.nick || usage.month.projects[0].account.id }}</a></span>
+            </template>
+            <a v-if="route.scope === 'user'" :href="'#/users/' + enc(route.id)">{{ t('usageView.openUser') }}</a>
+            <span class="hola-spacer"></span>
+            <span v-if="usage.month.aggregated_at" class="hola-hint" style="margin: 0;">{{ t('usageView.asOf', { date: date(usage.month.aggregated_at) }) }}</span>
+          </div>
+          <hc-usage :month="usage.month.totals" :days="usage.days ? usage.days.totals : []" :from="usage.month.from"></hc-usage>
+
+          <div class="adm-section" v-if="route.scope !== 'project'">
+            <h2>{{ route.scope === 'user' ? t('usageView.billedProjects') : t('usageView.projectsWithUsage') }} <span class="hola-badge">{{ usageRows.length }}</span></h2>
+            <div class="hola-table-wrap">
+              <table class="hola-table hola-table--compact">
+                <thead><tr>
+                  <th scope="col">{{ t('projects.name') }}</th>
+                  <th scope="col" v-if="route.scope !== 'user'">{{ t('usageView.account') }}</th>
+                  <th scope="col" class="is-num" v-for="m in USAGE_COLUMNS" :key="m">{{ usageLabel(m) }}</th>
+                </tr></thead>
+                <tbody>
+                  <tr v-for="row in usageRows" :key="row.project.id">
+                    <td>
+                      <a :href="'#/usage/project/' + enc(row.project.id)">{{ row.project.name || row.project.id }}</a>
+                      <span v-if="row.project.deleted" class="hola-badge">{{ t('badges.deleted') }}</span>
+                    </td>
+                    <td v-if="route.scope !== 'user'">
+                      <a v-if="row.project.account && row.project.account.id" :href="'#/usage/user/' + enc(row.project.account.id)">{{ row.project.account.nick || row.project.account.id }}</a>
+                      <span v-else>—</span>
+                    </td>
+                    <td class="is-num adm-nowrap" v-for="m in USAGE_COLUMNS" :key="m">{{ row.values[m] }}</td>
+                  </tr>
+                  <tr v-if="!usageRows.length"><td :colspan="USAGE_COLUMNS.length + 2" class="adm-empty-cell">{{ t('usage.none') }}</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="hola-hint">{{ t('usageView.columnsHint') }}</p>
+          </div>
+          <div class="adm-section" v-if="route.scope === 'user' && usage.month.shared_projects && usage.month.shared_projects.length">
+            <h2>{{ t('usageView.sharedProjects') }} <span class="hola-badge">{{ usage.month.shared_projects.length }}</span></h2>
+            <p class="hola-hint">{{ t('usageView.sharedHint') }}</p>
+            <ul>
+              <li v-for="p in usage.month.shared_projects" :key="p.id">
+                <a :href="'#/usage/project/' + enc(p.id)">{{ p.name || p.id }}</a> · {{ t('usageView.account') }}: <a :href="'#/usage/user/' + enc(p.account.id)">{{ p.account.nick || p.account.id }}</a>
+              </li>
+            </ul>
+          </div>
+        </template>
+      </section>
+
       <section v-else-if="route.name === 'audit'" aria-labelledby="audit-title">
         <h2 id="audit-title" class="hola-visually-hidden">{{ t('nav.audit') }}</h2>
         <p class="hola-hint">{{ t('audit.hint') }}</p>
@@ -525,6 +602,7 @@
 </hola-shell>
 
 <script src="lib/vue.global.prod.js"></script>
+<script src="lib/hc-usage.js"></script>
 <script>
   (function () {
     'use strict';
@@ -537,7 +615,7 @@
         readOnly: 'Solo lectura',
         audited: 'Todo queda registrado',
         auditedHint: 'Cada consulta de detalle y cada acción se guarda en el registro de auditoría.',
-        nav: { label: 'Secciones de administración', users: 'Usuarios', projects: 'Proyectos', audit: 'Auditoría' },
+        nav: { label: 'Secciones de administración', users: 'Usuarios', projects: 'Proyectos', usage: 'Uso', audit: 'Auditoría' },
         access: {
           signedOutTitle: 'Inicia sesión',
           signedOutText: 'La administración de la plataforma necesita una sesión de administrador.',
@@ -577,6 +655,14 @@
         },
         config: { title: 'Configuración', none: 'Sin claves de configuración.', unavailable: 'No disponible en este Glue.' },
         secrets: { title: 'Secretos', none: 'Sin secretos.', hidden: 'valor oculto' },
+        usageView: {
+          platformTitle: 'Uso de la plataforma', projectTitle: 'Uso de «{name}»', userTitle: 'Uso de la cuenta de «{name}»',
+          hint: 'Por mes en hora UTC. Una cuenta es el usuario al que se factura: el primer propietario de cada proyecto.',
+          month: 'Mes', account: 'Cuenta', asOf: 'Datos del {date}.', openProject: 'Ver el proyecto', openUser: 'Ver el usuario',
+          forProject: 'Ver el uso', forUser: 'Ver el uso', billedProjects: 'Proyectos de la cuenta', projectsWithUsage: 'Proyectos con uso',
+          sharedProjects: 'Proyectos compartidos', sharedHint: 'Tiene acceso a estos proyectos, pero se facturan a otra cuenta.',
+          columnsHint: 'Almacenamiento: la última medición de cada servicio, sumada.',
+        },
         usage: {
           title: 'Uso del mes', since: 'Desde el {date}.', service: 'Servicio', meter: 'Medidor', quantity: 'Cantidad',
           none: 'Sin uso registrado.', error: 'No se ha podido leer el uso.',
@@ -647,6 +733,7 @@
           results: { ok: 'hecho', noop: 'sin cambios', error: 'error' },
           actions: {
             'user.view': 'Consulta de usuario', 'project.view': 'Consulta de proyecto', 'project.resources.view': 'Consulta de recursos',
+            'usage.view': 'Consulta de uso',
             'project.suspend': 'Suspensión', 'project.resume': 'Reactivación', 'project.delete': 'Eliminación',
             'user.ban': 'Bloqueo', 'user.unban': 'Desbloqueo',
           },
@@ -715,12 +802,18 @@
         return data;
       }));
     }
-    const AUDIT_ACTIONS = ['project.suspend', 'project.resume', 'project.delete', 'user.ban', 'user.unban', 'project.view', 'project.resources.view', 'user.view'];
+    const AUDIT_ACTIONS = ['project.suspend', 'project.resume', 'project.delete', 'user.ban', 'user.unban', 'project.view', 'project.resources.view', 'user.view', 'usage.view'];
+    // usage columns of the projects tables (storage: the gauges summed)
+    const USAGE_COLUMNS = ['requests', 'egress_bytes', 'invocations', 'vcpu_seconds', 'storage'];
 
     function parseRoute() {
       const parts = (location.hash.replace(/^#\/?/, '') || 'users').split('/').map(decodeURIComponent);
       if (parts[0] === 'projects') return parts[1] ? { name: 'project', id: parts[1] } : { name: 'projects' };
       if (parts[0] === 'audit') return { name: 'audit', target: parts[1] || '' };
+      if (parts[0] === 'usage') {
+        const scope = parts[1] === 'project' || parts[1] === 'user' ? parts[1] : '';
+        return { name: 'usage', scope, id: scope ? parts[2] || '' : '' };
+      }
       return parts[1] ? { name: 'user', id: parts[1] } : { name: 'users' };
     }
 
@@ -777,6 +870,8 @@
           resources: { loading: false, error: '', services: [] },
           audit: { target: '', actor: '', action: '', items: [], next: 0, loading: false },
           AUDIT_ACTIONS,
+          USAGE_COLUMNS,
+          usage: { back: 0, loading: false, month: null, days: null, key: '' },
           action: null, // the action being confirmed in the dialog
           notice: '',
           me: '',
@@ -787,6 +882,7 @@
       computed: {
         section() {
           if (this.route.name === 'audit') return 'audit';
+          if (this.route.name === 'usage') return 'usage';
           return this.route.name === 'project' || this.route.name === 'projects' ? 'projects' : 'users';
         },
         confirmOK() {
@@ -796,6 +892,35 @@
           return typed !== '' && (typed === a.name || typed === a.id);
         },
         loginURL() { return window.HolaUI ? HolaUI.loginURL() : '/auth/login'; },
+        usageMonths() {
+          return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((back) => ({ back, name: HcUsage.monthName(HcUsage.monthStart(back)) }));
+        },
+        usageName() {
+          const m = this.usage.month;
+          if (!m) return this.route.id;
+          if (this.route.scope === 'project' && m.projects.length) return m.projects[0].name || m.projects[0].id;
+          if (this.route.scope === 'user' && m.user) return m.user.nick || m.user.id;
+          return this.route.id;
+        },
+        // one row per project of the month view, the main meters formatted
+        usageRows() {
+          const m = this.usage.month;
+          if (!m) return [];
+          const sums = {};
+          for (const l of m.lines || []) {
+            const s = sums[l.project_id] || (sums[l.project_id] = {});
+            const col = l.gauge && /_bytes$/.test(l.meter) && l.unit === 'bytes' ? 'storage' : l.meter;
+            const v = l.gauge && l.level ? l.level.last : l.quantity;
+            s[col] = (s[col] || 0) + v;
+          }
+          const unit = { requests: 'count', egress_bytes: 'bytes', invocations: 'count', vcpu_seconds: 's', storage: 'bytes' };
+          return (m.projects || []).map((p) => {
+            const s = sums[p.id] || {};
+            const values = {};
+            for (const c of USAGE_COLUMNS) values[c] = s[c] ? HcUsage.format(s[c], unit[c]) : '—';
+            return { project: p, values };
+          });
+        },
       },
       mounted() {
         window.addEventListener('hashchange', () => { this.route = parseRoute(); this.notice = ''; this.load(); });
@@ -837,6 +962,23 @@
           else if (r.name === 'user') this.loadUser(r.id);
           else if (r.name === 'project') this.loadProject(r.id);
           else if (r.name === 'audit') { this.audit.target = r.target; this.loadAudit(false); }
+          else if (r.name === 'usage') this.loadUsage();
+        },
+        usageLabel(m) { return m === 'storage' ? HcUsage.label('storage_bytes') : HcUsage.label(m); },
+        loadUsage() {
+          const r = this.route;
+          const key = r.scope + '/' + r.id;
+          if (this.usage.key !== key) Object.assign(this.usage, { month: null, days: null, key });
+          const q = new URLSearchParams({ from: HcUsage.monthStart(this.usage.back), to: HcUsage.monthEnd(this.usage.back) });
+          if (r.scope) q.set(r.scope, r.id);
+          const seq = ++this.seq;
+          this.usage.loading = true;
+          Promise.all([api('/usage?granularity=month&' + q), api('/usage?granularity=day&' + q)]).then(([m, d]) => {
+            if (seq !== this.seq) return;
+            this.usage.month = m;
+            this.usage.days = d;
+            document.title = t('nav.usage') + ' · ' + this.usageName + ' · ' + t('title');
+          }).catch(this.fail).finally(() => { this.usage.loading = false; });
         },
         loadUsers(offset) {
           const l = this.users;
@@ -981,6 +1123,8 @@
       },
     });
     app.component('project-table', ProjectTable);
+    app.component('hc-usage', HcUsage.component);
+    HcUsage.installCSS();
     const mount = () => app.mount('#admin');
     if (window.HolaUI) HolaUI.ready().then(mount, mount); else mount();
   })();
