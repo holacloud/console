@@ -774,6 +774,19 @@
       fakeHeaders['X-Glue-Authentication'] = '{"user":{"id":"user1"}}';
     }
 
+    // Readable text of an API error body: {"error": "text"} or, from
+    // holaidentity.WriteError, {"error": {code, message, hint}} (message
+    // plus hint). '' when the body says nothing readable.
+    function errorMessage(body) {
+      const e = body && typeof body === 'object' ? body.error : null;
+      if (typeof e === 'string') return e;
+      if (e && typeof e === 'object') {
+        const text = e.message || e.description || e.code || '';
+        return text && e.hint ? text + '. ' + e.hint : text;
+      }
+      return '';
+    }
+
     let baseprojects = holaURL('projects');
     let baseinception = holaURL('inceptiondb');
     let baselambdas = holaURL('lambda');
@@ -1402,7 +1415,7 @@
             .then((resp) => resp.json())
             .then((project) => {
               if (!project || !project.id) {
-                this.createError = (project && project.error) || 'No se pudo crear el proyecto.';
+                this.createError = errorMessage(project) || 'No se pudo crear el proyecto.';
                 return;
               }
               this.projects.push(project);

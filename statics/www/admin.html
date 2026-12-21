@@ -609,13 +609,16 @@
             text: 'Se elimina el proyecto, se revocan todas sus claves de API y se liberan sus hosts. Esta acción no se puede deshacer.',
             resources: 'Recursos en otros servicios:', uncounted: 'no ha respondido', unsupported: 'no informa de sus recursos todavía',
             noCounts: 'No hay recuentos de recursos.', kept: 'Estos recursos no se eliminan: quedan en cada servicio.',
-            done: 'Proyecto «{name}» eliminado: {keys} claves de API revocadas, {hosts} hosts liberados.',
-            noop: 'El proyecto «{name}» ya estaba eliminado: {keys} claves de API revocadas, {hosts} hosts liberados.',
+            done: 'Proyecto «{name}» eliminado: {keys}, {hosts}.',
+            noop: 'El proyecto «{name}» ya estaba eliminado: {keys}, {hosts}.',
+            keys: ['{n} clave de API revocada', '{n} claves de API revocadas'],
+            hosts: ['{n} host liberado', '{n} hosts liberados'],
           },
           ban: {
             button: 'Bloquear usuario', title: '¿Bloquear al usuario «{name}»?', confirm: 'Bloquear',
             text: 'Se cerrarán todas sus sesiones en todos los hosts, no podrá iniciar sesión y Glue rechazará las claves de API que haya creado. Sus proyectos siguen activos: suspéndelos aparte si hace falta.',
-            done: 'Usuario «{name}» bloqueado: {sessions} sesiones cerradas.', noop: 'El usuario «{name}» ya estaba bloqueado.',
+            done: 'Usuario «{name}» bloqueado: {sessions}.', noop: 'El usuario «{name}» ya estaba bloqueado.',
+            sessions: ['{n} sesión cerrada', '{n} sesiones cerradas'],
           },
           unban: {
             button: 'Desbloquear usuario', title: '¿Desbloquear al usuario «{name}»?', confirm: 'Desbloquear',
@@ -937,11 +940,16 @@
           if (a.needsConfirm) body.confirm = a.confirm.trim();
           const path = (a.kind === 'project' ? '/projects/' : '/users/') + encodeURIComponent(a.id) + '/' + a.op;
           apiPost(path, body).then((res) => {
+            // counts with their words: «1 host liberado», «2 hosts liberados»
+            const count = (key, n) => {
+              const forms = MESSAGES[LANG].actions[a.op] && MESSAGES[LANG].actions[a.op][key];
+              return Array.isArray(forms) ? forms[n === 1 ? 0 : 1].replace('{n}', numFmt.format(n)) : String(n);
+            };
             const vars = {
               name: a.name,
-              keys: res.revoked_keys || 0,
-              hosts: (res.released_hosts || []).length,
-              sessions: res.closed_sessions || 0,
+              keys: count('keys', res.revoked_keys || 0),
+              hosts: count('hosts', (res.released_hosts || []).length),
+              sessions: count('sessions', res.closed_sessions || 0),
             };
             this.notice = t('actions.' + a.op + '.' + (res.changed ? 'done' : 'noop'), vars);
             this.closeAction();
