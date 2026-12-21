@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Uso · hola.cloud</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    // Same domain logic as index.html: console.<domain> -> <domain>
+    window.holaDomain = /^console\./.test(document.location.hostname)
+      ? document.location.hostname.slice('console.'.length)
+      : 'hola.cloud';
+    if (document.location.hostname === 'localhost') {
+      window.HolaUIConfig = { meURL: '/fakeapi/authapi/auth/me', projectsURL: '/fakeapi/projectsapi/v0/projects' };
+    }
+  </script>
+  <link rel="stylesheet" href="ui/v1/hola-ui.css" />
+  <script src="ui/v1/hola-ui.js"></script>
+  <style>
+    [v-cloak] { display: none; }
+    .usg-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--hola-space-3); margin-bottom: var(--hola-space-4); }
+    .usg-toolbar .hola-field { margin: 0; }
+  </style>
+</head>
+<body class="hola-page">
+<hola-shell service="console">
+  <main class="hola-container" id="usage" v-cloak>
+    <div class="hola-page-header">
+      <div>
+        <h1 class="hola-page-header__title">Uso</h1>
+        <p class="hola-page-header__subtitle">Consumo del proyecto por servicio. Los meses y los días son en hora UTC.</p>
+      </div>
+    </div>
+
+    <div v-if="!project" class="hola-empty">
+      <p class="hola-empty__title">Selecciona un proyecto</p>
+      <p class="hola-empty__text">El uso se muestra por proyecto.</p>
+    </div>
+    <template v-else>
+      <div class="usg-toolbar">
+        <div class="hola-field">
+          <label class="hola-label" for="usg-month">Mes</label>
+          <select id="usg-month" class="hola-select" v-model.number="back" @change="load">
+            <option v-for="m in months" :key="m.back" :value="m.back">{{ m.name }}</option>
+          </select>
+        </div>
+        <button class="hola-btn hola-btn--sm" type="button" :disabled="loading" @click="load">Actualizar</button>
+        <span class="hola-spacer"></span>
+        <span v-if="aggregatedAt" class="hola-hint" style="margin: 0;">Datos actualizados el {{ time(aggregatedAt) }}.</span>
+      </div>
+
+      <div v-if="error" class="hola-alert hola-alert--danger" role="alert"><p>{{ error }}</p></div>
+      <div v-if="loading && !month.length" class="hola-loading" role="status"><span class="hola-spinner">Cargando el uso…</span></div>
+      <hc-usage v-else :month="month" :days="days" :from="from"></hc-usage>
+      <p class="hola-hint">El almacenamiento se mide cada hora: «ahora» es la última medición y GB·h es el espacio ocupado por las horas del mes. El resto de medidores suman el consumo del mes.</p>
+    </template>
+  </main>
+</hola-shell>
+
+<script src="lib/vue.global.prod.js"></script>
+<script src="lib/hc-usage.js"></script>
+<script>
+  (function () {
+    'use strict';
+    HcUsage.installCSS();
+    // same origin: Glue serves GET /v1/usage on the console host (X-Project)
+    function get(path, project) {
+      return fetch(path, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json', 'X-Project': project } })
+        .then((resp) => resp.json().catch(() => null).then((body) => {
+          if (!resp.ok) {
+            const e = new Error('HTTP ' + resp.status);
+            e.status = resp.status;
+            e.body = body;
+            throw e;
+          }
+          return body;
+        }));
+    }
+    const app = Vue.createApp({
+      data() {
+        return { project: '', back: 0, month: [], days: [], from: '', aggregatedAt: '', loading: false, error: '', seq: 0 };
+      },
+      computed: {
+        months() {
+          return [0, 1, 2, 3, 4, 5].map((back) => ({ back, name: HcUsage.monthName(HcUsage.monthStart(back)) }));
+        },
+      },
+      mounted() {
+        document.addEventListener('hola-project-change', (e) => { this.project = e.detail.project || ''; this.load(); });
+        HolaUI.ready().then((r) => { this.project = (r && r.project) || (window.holaShell && holaShell.project) || ''; this.load(); });
+      },
+      methods: {
+        time: HcUsage.time,
+        load() {
+          if (!this.project) return;
+          const seq = ++this.seq;
+          const from = HcUsage.monthStart(this.back);
+          const q = 'from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(HcUsage.monthEnd(this.back));
+          this.loading = true;
+          this.error = '';
+          Promise.all([get('/v1/usage?granularity=month&' + q, this.project), get('/v1/usage?granularity=day&' + q, this.project)])
+            .then(([m, d]) => {
+              if (seq !== this.seq) return;
+              this.month = m.lines || [];
+              this.days = d.lines || [];
+              this.from = from;
+              this.aggregatedAt = m.aggregated_at || '';
+            })
+            .catch((err) => {
+              if (seq !== this.seq) return;
+              this.month = [];
+              this.days = [];
+              if (err.status === 401) this.error = 'Inicia sesión para ver el uso.';
+              else if (err.status === 403) this.error = 'No tienes acceso a este proyecto.';
+              else if (err.status === 404) this.error = 'Esta instalación todavía no ofrece el uso en la consola.';
+              else if (err.status) this.error = 'No se ha podido cargar el uso (' + err.status + ').';
+              else this.error = 'No se ha podido conectar con Glue.';
+            })
+            .finally(() => { if (seq === this.seq) this.loading = false; });
+        },
+      },
+    });
+    app.component('hc-usage', HcUsage.component);
+    app.mount('#usage');
+  })();
+</script>
+</body>
+</html>

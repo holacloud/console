@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>hola-ui · galería</title>
+  <script>
+    // Demo: datos de ejemplo en lugar de Glue (/auth/me, /auth/projects).
+    window.HolaUIConfig = {
+      meURL: 'data:application/json,' + encodeURIComponent(JSON.stringify({ id: 'user-demo', nick: 'demo', email: 'demo@hola.cloud' })),
+      projectsURL: 'data:application/json,' + encodeURIComponent(JSON.stringify([
+        { id: 'project-7f3a1c', name: 'Tienda online' },
+        { id: 'project-19bd02', name: 'Blog personal' },
+        { id: 'project-c001ab', name: 'API interna (staging)' },
+      ])),
+      prefsURL: 'data:application/json,{}',
+    };
+  </script>
+  <link rel="stylesheet" href="hola-ui.css">
+  <script src="hola-ui.js"></script>
+  <style>
+    .demo-section { margin-bottom: var(--hola-space-7); }
+    .demo-section > h2 { padding-bottom: var(--hola-space-2); border-bottom: 1px solid var(--hola-color-border); }
+    .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--hola-space-3); }
+    .swatch { border: 1px solid var(--hola-color-border); border-radius: var(--hola-radius-md); overflow: hidden; background: var(--hola-color-surface); font-size: var(--hola-text-xs); }
+    .swatch i { display: block; height: 44px; border-bottom: 1px solid var(--hola-color-border); }
+    .swatch span { display: block; padding: 6px 8px; font-family: var(--hola-font-mono); }
+    .spaces div { display: flex; align-items: center; gap: var(--hola-space-3); font-size: var(--hola-text-xs); font-family: var(--hola-font-mono); }
+    .spaces i { display: inline-block; height: 12px; background: var(--hola-color-primary); border-radius: 2px; }
+    #events { max-height: 160px; }
+  </style>
+</head>
+<body class="hola-page">
+<hola-shell service="console" allow-no-project>
+  <button slot="actions" class="hola-btn hola-btn--ghost hola-btn--sm" type="button" id="docs-btn">Docs</button>
+
+  <main class="hola-container">
+    <div class="hola-page-header">
+      <div>
+        <h1 class="hola-page-header__title">Galería de hola-ui</h1>
+        <p class="hola-page-header__subtitle">Tokens, componentes y la barra común <code>&lt;hola-shell&gt;</code> de hola.cloud (v<span id="version"></span>).</p>
+      </div>
+      <div class="hola-page-header__actions">
+        <button class="hola-btn" type="button" data-theme-set="light">Claro</button>
+        <button class="hola-btn" type="button" data-theme-set="dark">Oscuro</button>
+        <button class="hola-btn hola-btn--primary" type="button" data-theme-set="auto">Automático</button>
+      </div>
+    </div>
+
+    <section class="demo-section">
+      <h2>Shell y eventos</h2>
+      <p class="hola-muted">Cambia de proyecto en la barra superior: <code>holaShell.project</code> = <strong id="current"></strong>.</p>
+      <pre class="hola-code" id="events" aria-live="polite"></pre>
+    </section>
+
+    <section class="demo-section">
+      <h2>Colores</h2>
+      <div class="swatches" id="swatches"></div>
+    </section>
+
+    <section class="demo-section">
+      <h2>Tipografía y espaciado</h2>
+      <div class="hola-stack">
+        <div><h1>Título h1</h1><h2>Título h2</h2><h3>Título h3</h3>
+          <p>Texto normal con <a href="#">un enlace</a>, <code>código en línea</code> y <span class="hola-kbd">Ctrl</span> + <span class="hola-kbd">S</span>.</p>
+          <p class="hola-muted hola-small">Texto secundario pequeño.</p></div>
+        <div class="spaces" id="spaces"></div>
+      </div>
+    </section>
+
+    <section class="demo-section">
+      <h2>Botones</h2>
+      <div class="hola-row">
+        <button class="hola-btn hola-btn--primary" type="button">Primario</button>
+        <button class="hola-btn" type="button">Secundario</button>
+        <button class="hola-btn hola-btn--ghost" type="button">Fantasma</button>
+        <button class="hola-btn hola-btn--danger" type="button">Eliminar</button>
+        <button class="hola-btn hola-btn--danger-outline" type="button">Eliminar (borde)</button>
+        <button class="hola-btn hola-btn--primary" type="button" disabled>Deshabilitado</button>
+        <button class="hola-btn hola-btn--sm" type="button">Pequeño</button>
+        <button class="hola-btn hola-btn--icon" type="button" aria-label="Más opciones">⋯</button>
+        <a class="hola-btn" href="#">Enlace como botón</a>
+      </div>
+    </section>
+
+    <section class="demo-section">
+      <h2>Formularios</h2>
+      <form class="hola-card" onsubmit="return false">
+        <div class="hola-card__body hola-form">
+          <div class="hola-form__row">
+            <div class="hola-field" style="flex: 0 0 120px;">
+              <label class="hola-label" for="f-method">Método</label>
+              <select class="hola-select" id="f-method"><option>GET</option><option>POST</option></select>
+            </div>
+            <div class="hola-field">
+              <label class="hola-label" for="f-path">Ruta</label>
+              <input class="hola-input hola-input--mono" id="f-path" placeholder="/mi-endpoint">
+              <span class="hola-hint">Empieza por <code>/</code>.</span>
+            </div>
+          </div>
+          <div class="hola-field hola-field--error">
+            <label class="hola-label" for="f-name">Nombre</label>
+            <input class="hola-input" id="f-name" aria-invalid="true" aria-describedby="f-name-err" value="?">
+            <span class="hola-hint" id="f-name-err">El nombre no puede contener «?».</span>
+          </div>
+          <div class="hola-field">
+            <label class="hola-label" for="f-notes">Notas</label>
+            <textarea class="hola-textarea" id="f-notes" placeholder="Opcional"></textarea>
+          </div>
+        </div>
+        <div class="hola-card__footer">
+          <button class="hola-btn" type="button">Cancelar</button>
+          <button class="hola-btn hola-btn--primary" type="submit">Guardar</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="demo-section">
+      <h2>Tablas y listas</h2>
+      <div class="hola-stack">
+        <div class="hola-table-wrap">
+          <table class="hola-table">
+            <thead><tr><th>Nombre</th><th>Ruta</th><th>Estado</th><th class="is-num">Peticiones</th><th class="is-actions"><span class="hola-visually-hidden">Acciones</span></th></tr></thead>
+            <tbody>
+              <tr><td>List products</td><td><span class="hola-badge hola-badge--primary hola-badge--mono">GET</span> <code>/products</code></td><td><span class="hola-badge hola-badge--success">Activa</span></td><td class="is-num">12.430</td><td class="is-actions"><button class="hola-btn hola-btn--sm" type="button">Editar</button></td></tr>
+              <tr><td>Create order</td><td><span class="hola-badge hola-badge--success hola-badge--mono">POST</span> <code>/orders</code></td><td><span class="hola-badge hola-badge--warning">Lenta</span></td><td class="is-num">812</td><td class="is-actions"><button class="hola-btn hola-btn--sm" type="button">Editar</button></td></tr>
+              <tr><td>Delete user</td><td><span class="hola-badge hola-badge--danger hola-badge--mono">DELETE</span> <code>/users/{id}</code></td><td><span class="hola-badge">Pausada</span></td><td class="is-num">3</td><td class="is-actions"><button class="hola-btn hola-btn--sm" type="button">Editar</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="hola-list">
+          <li><a class="hola-list__item" href="#"><span class="hola-badge hola-badge--primary hola-badge--mono">GET</span><span class="hola-list__main"><span class="hola-list__title">Home</span><span class="hola-list__meta hola-mono">/</span></span></a></li>
+          <li><a class="hola-list__item" href="#"><span class="hola-badge hola-badge--info hola-badge--mono">PUT</span><span class="hola-list__main"><span class="hola-list__title">Update profile</span><span class="hola-list__meta hola-mono">/profile</span></span></a></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="demo-section">
+      <h2>Tarjetas e insignias</h2>
+      <div class="hola-grid">
+        <a class="hola-card" href="#"><div class="hola-card__body"><strong>Tienda online</strong><div class="hola-muted hola-small hola-mono">project-7f3a1c</div></div></a>
+        <div class="hola-card"><div class="hola-card__header"><h3 class="hola-card__title">Uso del mes</h3><span class="hola-badge hola-badge--info">Beta</span></div><div class="hola-card__body hola-small">1,2 GB transferidos · 41 lambdas</div></div>
+        <div class="hola-card"><div class="hola-card__body hola-row"><span class="hola-badge">Neutra</span><span class="hola-badge hola-badge--primary">Primaria</span><span class="hola-badge hola-badge--success">Éxito</span><span class="hola-badge hola-badge--warning">Aviso</span><span class="hola-badge hola-badge--danger">Error</span><span class="hola-badge hola-badge--info">Info</span></div></div>
+      </div>
+    </section>
+
+    <section class="demo-section">
+      <h2>Avisos</h2>
+      <div class="hola-stack">
+        <div class="hola-alert" role="status"><p class="hola-alert__title">Información</p><p>Los cambios se guardan automáticamente.</p></div>
+        <div class="hola-alert hola-alert--success" role="status"><p class="hola-alert__title">Guardado</p><p>La lambda se ha publicado.</p></div>
+        <div class="hola-alert hola-alert--warning" role="status"><p class="hola-alert__title">Cuota casi agotada</p><p>Has usado el 92 % del almacenamiento.</p></div>
+        <div class="hola-alert hola-alert--danger" role="alert"><p class="hola-alert__title">No se pudo guardar</p><p>HTTP 403: el proyecto no te pertenece.</p></div>
+      </div>
+    </section>
+
+    <section class="demo-section">
+      <h2>Estados vacíos y carga</h2>
+      <div class="hola-stack">
+        <div class="hola-empty">
+          <span class="hola-empty__icon" aria-hidden="true">λ</span>
+          <h3 class="hola-empty__title">Todavía no hay lambdas</h3>
+          <p class="hola-empty__text">Crea tu primera función HTTP: responde en <code>/mux/&lt;proyecto&gt;/&lt;ruta&gt;</code>.</p>
+          <div class="hola-empty__actions"><button class="hola-btn hola-btn--primary" type="button">Crear lambda</button></div>
+        </div>
+        <div class="hola-loading"><span class="hola-spinner">Cargando lambdas…</span></div>
+      </div>
+    </section>
+
+    <section class="demo-section">
+      <h2>Código, barra de herramientas y de estado</h2>
+      <div class="hola-card" style="overflow: hidden;">
+        <div class="hola-toolbar"><a class="hola-btn hola-btn--ghost hola-btn--sm" href="#">← Lambdas</a><strong class="hola-truncate">List products</strong><span class="hola-spacer"></span><button class="hola-btn hola-btn--sm" type="button">Ejecutar</button><button class="hola-btn hola-btn--primary hola-btn--sm" type="button">Guardar</button></div>
+        <pre class="hola-code" style="border: 0; border-radius: 0;">// GET /products
+const items = await hola.fetch(hola.url('inceptiondb') + '/v1/databases');
+write(JSON.stringify(items));</pre>
+        <div class="hola-statusbar"><span>JavaScript</span><span class="hola-spacer"></span><span>Guardado</span></div>
+      </div>
+      <p></p>
+      <button class="hola-btn" type="button" id="dlg-open">Abrir diálogo</button>
+      <dialog class="hola-dialog" id="dlg" aria-labelledby="dlg-title">
+        <h2 class="hola-dialog__title" id="dlg-title">¿Eliminar la lambda?</h2>
+        <p class="hola-muted">Esta acción no se puede deshacer.</p>
+        <form method="dialog" class="hola-form__actions"><button class="hola-btn" value="cancel">Cancelar</button><button class="hola-btn hola-btn--danger" value="ok">Eliminar</button></form>
+      </dialog>
+    </section>
+  </main>
+</hola-shell>
+
+<script>
+  document.getElementById('version').textContent = HolaUI.VERSION;
+  const log = (line) => { const el = document.getElementById('events'); el.textContent = line + '\n' + el.textContent; };
+  const showCurrent = () => { document.getElementById('current').textContent = JSON.stringify(holaShell.project); };
+  HolaUI.ready().then((r) => { log('ready ' + JSON.stringify({ project: r.project, user: r.user && r.user.nick, projects: r.projects.length })); showCurrent(); });
+  document.addEventListener('hola-project-change', (e) => { log('hola-project-change ' + JSON.stringify({ project: e.detail.project, previous: e.detail.previous, source: e.detail.source })); showCurrent(); });
+  document.addEventListener('hola-theme-change', (e) => log('hola-theme-change ' + JSON.stringify(e.detail)));
+  document.querySelectorAll('[data-theme-set]').forEach((b) => b.addEventListener('click', () => HolaUI.theme.set(b.dataset.themeSet)));
+  document.getElementById('dlg-open').addEventListener('click', () => document.getElementById('dlg').showModal());
+  document.getElementById('docs-btn').addEventListener('click', () => log('slot="actions": botones propios del servicio en la barra'));
+
+  const colors = ['primary', 'primary-soft', 'primary-text', 'bg', 'surface', 'surface-2', 'border', 'border-strong', 'text', 'text-muted',
+    'success', 'success-soft', 'warning', 'warning-soft', 'danger', 'danger-soft', 'info', 'info-soft', 'code-bg', 'focus'];
+  const sw = document.getElementById('swatches');
+  colors.forEach((c) => {
+    const d = document.createElement('div'); d.className = 'swatch';
+    const i = document.createElement('i'); i.style.background = 'var(--hola-color-' + c + ')';
+    const s = document.createElement('span'); s.textContent = '--hola-color-' + c;
+    d.append(i, s); sw.append(d);
+  });
+  const sp = document.getElementById('spaces');
+  for (let n = 1; n <= 8; n++) {
+    const d = document.createElement('div'); const i = document.createElement('i');
+    i.style.width = 'var(--hola-space-' + n + ')';
+    d.append(i, document.createTextNode('--hola-space-' + n + ' · ' + getComputedStyle(document.documentElement).getPropertyValue('--hola-space-' + n).trim()));
+    sp.append(d);
+  }
+</script>
+</body>
+</html>

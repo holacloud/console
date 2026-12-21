@@ -27,6 +27,7 @@ func Compression(next box.H) box.H {
 			return
 		}
 
+		w.Header().Add("Vary", "Accept-Encoding")
 		w.Header().Set("Content-Encoding", "gzip")
 		gz := gzip.NewWriter(w)
 		defer gz.Close()

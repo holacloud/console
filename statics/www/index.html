@@ -4,244 +4,51 @@
   <meta charset="utf-8" />
   <title>hola.cloud Console</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono&display=swap"
-    rel="stylesheet"
-  />
   <script>
-    (() => {
-      const media = window.matchMedia('(prefers-color-scheme: dark)');
-      const applyTheme = () => {
-        document.documentElement.dataset.theme = media.matches ? 'dark' : 'light';
+    // Platform base domain, derived from this console's own host:
+    // console.<domain> -> <domain> (hola.cloud in production, a staging domain,
+    // or a local cloud). Any other host falls back to hola.cloud.
+    window.holaDomain = /^console\./.test(document.location.hostname)
+      ? document.location.hostname.slice('console.'.length)
+      : 'hola.cloud';
+    window.holaURL = function (sub) {
+      const port = document.location.port ? ':' + document.location.port : '';
+      return document.location.protocol + '//' + (sub ? sub + '.' : '') + window.holaDomain + port;
+    };
+    if (window.holaDomain === 'hola.cloud') {
+      const umami = document.createElement('script');
+      umami.defer = true;
+      umami.src = holaURL('umami') + '/script.js';
+      umami.dataset.websiteId = 'c7ea1757-603f-40d9-bb29-fdfa5c828ec1';
+      document.head.appendChild(umami);
+    }
+    // `make run` (http://localhost:8080): the shell reads the fake APIs.
+    if (document.location.hostname === 'localhost') {
+      window.HolaUIConfig = {
+        meURL: '/fakeapi/authapi/auth/me',
+        projectsURL: '/fakeapi/projectsapi/v0/projects',
       };
-      applyTheme();
-      if (typeof media.addEventListener === 'function') {
-        media.addEventListener('change', applyTheme);
-      } else if (typeof media.addListener === 'function') {
-        media.addListener(applyTheme);
-      }
-    })();
+    }
   </script>
+  <!-- shared hola-ui kit (served by this console to every service UI) -->
+  <link rel="stylesheet" href="ui/v1/hola-ui.css" />
+  <script src="ui/v1/hola-ui.js"></script>
   <style>
-    :root {
-      color-scheme: dark;
-      --color-brand: #5666f5;
-      --color-brand-600: #3a4be6;
-      --color-brand-100: #e6e9ff;
-      --color-accent: #ff7a59;
-      --color-success: #16a34a;
-      --color-warning: #f59e0b;
-      --color-danger: #dc2626;
-      --color-neutral-50: #f8fafc;
-      --color-neutral-100: #e2e8f0;
-      --color-neutral-300: #a3b6d6;
-      --color-neutral-400: #94a3b8;
-      --color-neutral-500: #64748b;
-      --color-neutral-600: #475569;
-      --color-neutral-700: #334155;
-      --color-neutral-800: #1e293b;
-      --color-neutral-850: #15213a;
-      --color-neutral-900: #0f172a;
-      --color-neutral-950: #0b1120;
-      --surface-body: linear-gradient(180deg, rgba(12, 18, 32, 0.96), #020617);
-      --surface-sidebar: rgba(10, 18, 32, 0.92);
-      --surface-card: rgba(17, 24, 39, 0.82);
-      --surface-elevated: rgba(15, 23, 42, 0.78);
-      --surface-workspace: rgba(15, 23, 42, 0.72);
-      --surface-input: rgba(15, 23, 42, 0.8);
-      --surface-overlay: rgba(15, 23, 42, 0.65);
-      --border-muted: rgba(148, 163, 184, 0.18);
-      --border-subtle: rgba(148, 163, 184, 0.1);
-      --text-primary: var(--color-neutral-100);
-      --text-secondary: var(--color-neutral-400);
-      --text-inverse: #f8fafc;
-      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.08);
-      --shadow-md: 0 12px 28px rgba(15, 23, 42, 0.2);
-      --shadow-lg: 0 24px 48px rgba(15, 23, 42, 0.28);
-      --border-radius-sm: 8px;
-      --border-radius-md: 12px;
-      --border-radius-lg: 18px;
-      --sidebar-width: 320px;
-      --transition-base: 0.18s ease;
-      --log-panel-height: 280px;
-    }
-
-    :root[data-theme='light'] {
-      color-scheme: light;
-      --color-neutral-50: #f8fafc;
-      --color-neutral-100: #0f172a;
-      --color-neutral-300: #475569;
-      --color-neutral-400: #64748b;
-      --color-neutral-500: #64748b;
-      --color-neutral-600: #475569;
-      --color-neutral-700: #1e293b;
-      --color-neutral-800: #0f172a;
-      --color-neutral-850: #0b1120;
-      --color-neutral-900: #0a162d;
-      --color-neutral-950: #020617;
-      --surface-body: linear-gradient(180deg, #f8fbff, #eaf1ff);
-      --surface-sidebar: rgba(255, 255, 255, 0.92);
-      --surface-card: rgba(255, 255, 255, 0.94);
-      --surface-elevated: rgba(247, 249, 255, 0.92);
-      --surface-workspace: rgba(255, 255, 255, 0.96);
-      --surface-input: rgba(246, 248, 255, 0.96);
-      --surface-overlay: rgba(15, 23, 42, 0.4);
-      --border-muted: rgba(148, 163, 184, 0.28);
-      --border-subtle: rgba(148, 163, 184, 0.18);
-      --text-primary: #0f172a;
-      --text-secondary: #475569;
-      --text-inverse: #0b1120;
-      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.08);
-      --shadow-md: 0 14px 32px rgba(15, 23, 42, 0.12);
-      --shadow-lg: 0 30px 56px rgba(15, 23, 42, 0.18);
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    html,
-    body {
-      margin: 0;
-      height: 100%;
-      background: var(--surface-body);
-      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-      color: var(--text-primary);
-    }
-
-    body {
-      background-repeat: no-repeat;
-      background-attachment: fixed;
-    }
-
-    a {
-      color: var(--color-brand-600);
-      text-decoration: none;
-      transition: color var(--transition-base);
-    }
-
-    a:hover {
-      color: var(--color-brand);
-    }
-
-    button,
-    input,
-    select,
-    textarea {
-      font: inherit;
+    /* console layout: everything else comes from hola-ui (tokens + components) */
+    [v-cloak] {
+      display: none;
     }
 
     #app {
-      min-height: 100vh;
       display: flex;
       flex-direction: column;
+      min-height: 0;
     }
 
-    .hc-fullscreen-state {
+    .hc-state {
       margin: auto;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 1rem;
-      text-align: center;
-      padding: 2rem;
-    }
-
-    .hc-spinner {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.75rem;
-      padding: 0.75rem 1.5rem;
-      border-radius: var(--border-radius-md);
-      background: rgba(86, 102, 245, 0.1);
-      color: var(--color-brand-100);
-      box-shadow: inset 0 0 0 1px rgba(86, 102, 245, 0.24);
-    }
-
-    .hc-spinner::before {
-      content: "";
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      border: 3px solid rgba(86, 102, 245, 0.2);
-      border-top-color: var(--color-brand);
-      animation: hc-spin 0.9s linear infinite;
-    }
-
-    @keyframes hc-spin {
-      to {
-        transform: rotate(360deg);
-      }
-    }
-
-    .hc-card {
-      background: var(--surface-card);
-      border: 1px solid var(--border-muted);
-      backdrop-filter: blur(18px);
-      box-shadow: var(--shadow-md);
-      border-radius: var(--border-radius-lg);
-      padding: 2.5rem 3rem;
-      max-width: 420px;
-      width: 100%;
-      margin: auto;
-      color: var(--text-primary);
-    }
-
-    .hc-card h1 {
-      margin: 0 0 0.75rem;
-      font-size: 1.75rem;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-    }
-
-    .hc-card p {
-      margin: 0 0 1.5rem;
-      color: var(--text-secondary);
-      line-height: 1.6;
-    }
-
-    .hc-button {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0.75rem 1.75rem;
-      border-radius: var(--border-radius-sm);
-      border: none;
-      font-weight: 600;
-      letter-spacing: 0.01em;
-      cursor: pointer;
-      transition: transform var(--transition-base), box-shadow var(--transition-base),
-        background var(--transition-base);
-      background: var(--color-brand);
-      color: var(--text-inverse);
-      box-shadow: 0 10px 20px rgba(86, 102, 245, 0.25);
-    }
-
-    .hc-button:hover:not(:disabled) {
-      background: var(--color-brand-600);
-      transform: translateY(-1px);
-      box-shadow: 0 14px 28px rgba(86, 102, 245, 0.28);
-    }
-
-    .hc-button:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-      box-shadow: none;
-    }
-
-    .hc-button--ghost {
-      background: transparent;
-      color: var(--text-secondary);
-      box-shadow: none;
-      border: 1px solid var(--border-muted);
-    }
-
-    .hc-button--ghost:hover {
-      color: var(--text-primary);
-      border-color: var(--color-brand-100);
+      width: min(480px, 100%);
+      padding: var(--hola-space-5);
     }
 
     .hc-console {
@@ -251,205 +58,41 @@
       position: relative;
     }
 
-    .hc-console.is-sidebar-open {
-      overflow: hidden;
-    }
-
     .hc-sidebar {
-      width: var(--sidebar-width);
+      width: 280px;
+      flex: none;
       display: flex;
       flex-direction: column;
-      background: var(--surface-sidebar);
-      border-right: 1px solid var(--border-subtle);
-      backdrop-filter: blur(14px);
-      transition: transform var(--transition-base), box-shadow var(--transition-base);
-      transform: translateX(0);
+      min-height: 0;
+      background: var(--hola-color-surface);
+      border-right: 1px solid var(--hola-color-border);
       z-index: 30;
     }
 
-    .hc-console.is-sidebar-open .hc-sidebar {
-      transform: translateX(0);
-      box-shadow: var(--shadow-lg);
-    }
-
-    .hc-sidebar__brand {
-      padding: 1.5rem 1.75rem 1.25rem;
-      display: flex;
-      align-items: center;
-      gap: 0.85rem;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
-    }
-
-    .hc-sidebar__brand img {
-      height: 40px;
-      width: auto;
-      object-fit: contain;
-    }
-
-    .hc-sidebar__brand-title {
-      display: flex;
-      flex-direction: column;
-      gap: 0.15rem;
-    }
-
-    .hc-sidebar__brand-title span:first-child {
-      font-weight: 600;
-      letter-spacing: 0.02em;
-    }
-
-    .hc-sidebar__brand-title span:last-child {
-      font-size: 0.8rem;
-      color: var(--text-secondary);
+    .hc-sidebar--collapsed {
+      display: none;
     }
 
     .hc-sidebar__body {
       flex: 1;
       overflow-y: auto;
-      padding: 1.5rem 1.75rem 2rem;
+      padding: var(--hola-space-4);
       display: flex;
       flex-direction: column;
-      gap: 1.75rem;
-    }
-
-    .hc-sidebar__body::-webkit-scrollbar {
-      width: 10px;
-    }
-
-    .hc-sidebar__body::-webkit-scrollbar-track {
-      background: rgba(15, 23, 42, 0.4);
-      border-radius: 999px;
-    }
-
-    .hc-sidebar__body::-webkit-scrollbar-thumb {
-      background: rgba(148, 163, 184, 0.35);
-      border-radius: 999px;
+      gap: var(--hola-space-5);
     }
 
     .hc-sidebar__scrim {
       display: none;
     }
 
-    .hc-field {
-      display: flex;
-      flex-direction: column;
-      gap: 0.4rem;
-    }
-
-    .hc-field label {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--text-secondary);
-    }
-
-    .hc-select {
-      position: relative;
-    }
-
-    .hc-select__trigger {
-      appearance: none;
-      width: 100%;
-      border-radius: 10px;
-      padding: 0.75rem 2.5rem 0.75rem 0.9rem;
-      background: var(--surface-input);
-      border: 1px solid var(--border-muted);
-      color: var(--text-primary);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      cursor: pointer;
-      transition: border-color var(--transition-base), box-shadow var(--transition-base),
-        background var(--transition-base);
-    }
-
-    .hc-select__trigger:focus-visible {
-      outline: none;
-      border-color: rgba(86, 102, 245, 0.6);
-      box-shadow: 0 0 0 3px rgba(86, 102, 245, 0.18);
-    }
-
-    .hc-select__trigger.is-open {
-      border-color: rgba(86, 102, 245, 0.6);
-      box-shadow: 0 0 0 3px rgba(86, 102, 245, 0.18);
-    }
-
-    .hc-select__label {
-      flex: 1;
-      text-align: left;
-      color: var(--text-primary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .hc-select__placeholder {
-      color: var(--text-secondary);
-    }
-
-    .hc-select__chevron {
-      width: 0.75rem;
-      height: 0.75rem;
-      flex-shrink: 0;
-      transition: transform var(--transition-base);
-    }
-
-    .hc-select__trigger.is-open .hc-select__chevron {
-      transform: rotate(180deg);
-    }
-
-    .hc-select__dropdown {
-      position: absolute;
-      top: calc(100% + 0.45rem);
-      left: 0;
-      right: 0;
-      background: var(--surface-elevated);
-      border: 1px solid var(--border-muted);
-      border-radius: var(--border-radius-sm);
-      box-shadow: var(--shadow-md);
-      max-height: 240px;
-      overflow-y: auto;
-      padding: 0.35rem 0;
-      z-index: 30;
-    }
-
-    .hc-select__option {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.6rem 0.9rem;
-      cursor: pointer;
-      transition: background var(--transition-base), color var(--transition-base);
-    }
-
-    .hc-select__option:hover,
-    .hc-select__option.is-active {
-      background: rgba(86, 102, 245, 0.12);
-      color: var(--color-brand-100);
-    }
-
-    .hc-select__meta {
-      margin-left: auto;
-      font-size: 0.75rem;
-      color: var(--text-secondary);
-      font-family: "JetBrains Mono", monospace;
-    }
-
-    .hc-sidebar-section {
-      display: flex;
-      flex-direction: column;
-      gap: 0.85rem;
-    }
-
     .hc-sidebar-section__title {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--text-secondary);
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
+      margin: 0 0 var(--hola-space-2);
+      font-size: var(--hola-text-xs);
+      font-weight: var(--hola-weight-semibold);
       text-transform: uppercase;
-      letter-spacing: 0.07em;
+      letter-spacing: 0.06em;
+      color: var(--hola-color-text-muted);
     }
 
     .hc-nav-list,
@@ -459,66 +102,76 @@
       padding: 0;
       display: flex;
       flex-direction: column;
-      gap: 0.35rem;
+      gap: 2px;
     }
 
     .hc-nav-item {
-      border-radius: 9px;
-      padding: 0.55rem 0.65rem;
+      appearance: none;
+      width: 100%;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      cursor: pointer;
+      gap: var(--hola-space-2);
+      padding: 6px var(--hola-space-2);
+      border: 0;
+      border-radius: var(--hola-radius-md);
       background: transparent;
-      border: 1px solid transparent;
-      transition: background var(--transition-base), border-color var(--transition-base),
-        transform var(--transition-base);
+      color: var(--hola-color-text);
+      font-size: var(--hola-text-sm);
+      text-align: left;
+      cursor: pointer;
+      min-width: 0;
     }
 
     .hc-nav-item:hover {
-      background: rgba(86, 102, 245, 0.08);
-      border-color: rgba(86, 102, 245, 0.24);
+      background: var(--hola-color-surface-2);
     }
 
-    .hc-nav-item__label {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .hc-nav-item__label img {
-      width: 18px;
-      height: 18px;
+    .hc-nav-item img {
+      width: 16px;
+      height: 16px;
+      flex: none;
       object-fit: contain;
     }
 
+    .hc-nav-item__label {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     .hc-nav-item__meta {
-      font-size: 0.75rem;
-      color: var(--text-secondary);
-      font-family: "JetBrains Mono", monospace;
+      flex: none;
+      font-size: var(--hola-text-xs);
+      color: var(--hola-color-text-muted);
+      font-family: var(--hola-font-mono);
+      max-width: 40%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .hc-nav-children {
-      padding-left: 0.75rem;
-      border-left: 1px solid var(--border-subtle);
-      margin-left: 0.5rem;
+      margin: 2px 0 4px 15px;
+      padding-left: var(--hola-space-2);
+      border-left: 1px solid var(--hola-color-border);
     }
 
-    .hc-nav-child {
-      padding: 0.45rem 0.5rem;
-      border-radius: 8px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      transition: background var(--transition-base), border-color var(--transition-base);
-      border: 1px solid transparent;
+    /* legacy icons drawn white for the old dark console */
+    :root[data-theme='light'] img[src$='icon-lambda.png'],
+    :root[data-theme='light'] img[src$='icon-files.png'] {
+      filter: invert(0.8);
     }
 
-    .hc-nav-child:hover {
-      background: rgba(86, 102, 245, 0.1);
-      border-color: rgba(86, 102, 245, 0.2);
+    :root[data-theme='dark'] .hc-collection-icon {
+      filter: invert(82%) saturate(120%);
+    }
+
+    .hc-sidebar-empty {
+      margin: 0;
+      font-size: var(--hola-text-sm);
+      color: var(--hola-color-text-muted);
     }
 
     .hc-workspace {
@@ -526,48 +179,17 @@
       display: flex;
       flex-direction: column;
       min-width: 0;
-      backdrop-filter: blur(12px);
-      background: var(--surface-workspace);
+      min-height: 0;
     }
 
     .hc-topbar {
-      padding: 1.25rem 2rem 1.15rem;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--border-subtle);
-      background: transparent;
-    }
-
-    .hc-topbar__left {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-    }
-
-    .hc-icon-button {
-      appearance: none;
-      border: none;
-      background: transparent;
-      color: var(--text-secondary);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: background var(--transition-base), color var(--transition-base),
-        transform var(--transition-base);
-    }
-
-    .hc-icon-button:hover {
-      background: rgba(86, 102, 245, 0.12);
-      color: var(--color-brand-100);
-    }
-
-    .hc-icon-button:active {
-      transform: scale(0.98);
+      gap: var(--hola-space-3);
+      padding: var(--hola-space-3) var(--hola-space-5);
+      border-bottom: 1px solid var(--hola-color-border);
+      background: var(--hola-color-surface);
+      min-width: 0;
     }
 
     .hc-topbar__menu {
@@ -575,125 +197,109 @@
     }
 
     .hc-topbar__title {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
+      min-width: 0;
     }
 
-    .hc-topbar__title h2 {
+    .hc-topbar__title h1 {
       margin: 0;
-      font-size: 1.4rem;
-      font-weight: 600;
+      font-size: var(--hola-text-lg);
+      font-weight: var(--hola-weight-semibold);
     }
 
-    .hc-topbar__title span {
-      color: var(--text-secondary);
-      font-size: 0.9rem;
-    }
-
-    .hc-topbar__user {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-
-    .hc-avatar {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      border: 2px solid rgba(86, 102, 245, 0.45);
-      object-fit: cover;
-    }
-
-    .hc-user-meta {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      align-items: flex-end;
-    }
-
-    .hc-user-meta strong {
-      font-weight: 600;
+    .hc-topbar__title p {
+      margin: 0;
+      font-size: var(--hola-text-sm);
+      color: var(--hola-color-text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .hc-workspace__content {
       flex: 1;
-      padding: 1.75rem;
       display: flex;
       flex-direction: column;
-      gap: 1.5rem;
       min-height: 0;
+      padding: var(--hola-space-4);
+      overflow: auto;
     }
 
     .hc-surface {
       flex: 1;
       display: flex;
       flex-direction: column;
-      border-radius: var(--border-radius-lg);
-      border: 1px solid var(--border-muted);
-      background: var(--surface-elevated);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.02);
-      overflow: hidden;
       min-height: 0;
+      overflow: hidden;
+      border: 1px solid var(--hola-color-border);
+      border-radius: var(--hola-radius-lg);
+      background: var(--hola-color-surface);
     }
 
     .hc-tabs {
       display: flex;
       align-items: center;
-      gap: 0.25rem;
-      padding: 0.5rem 0.75rem;
-      border-bottom: 1px solid var(--border-subtle);
-      background: var(--surface-elevated);
+      gap: 2px;
+      padding: 6px var(--hola-space-2);
+      border-bottom: 1px solid var(--hola-color-border);
+      background: var(--hola-color-surface-2);
       overflow-x: auto;
+      flex: none;
     }
 
     .hc-tab {
       display: inline-flex;
       align-items: center;
-      gap: 0.45rem;
-      border-radius: 9px;
+      gap: 6px;
+      padding: 6px 10px;
       border: 1px solid transparent;
-      padding: 0.45rem 0.85rem;
+      border-radius: var(--hola-radius-md);
       background: transparent;
-      color: var(--text-secondary);
-      cursor: pointer;
-      transition: background var(--transition-base), color var(--transition-base),
-        border-color var(--transition-base);
+      color: var(--hola-color-text-muted);
+      font-size: var(--hola-text-sm);
       white-space: nowrap;
+      cursor: pointer;
     }
 
     .hc-tab img {
       width: 16px;
       height: 16px;
-      object-fit: contain;
-    }
-
-    .hc-tab.is-active {
-      background: rgba(86, 102, 245, 0.18);
-      color: var(--text-primary);
-      border-color: rgba(86, 102, 245, 0.35);
     }
 
     .hc-tab:hover {
-      color: var(--text-primary);
+      color: var(--hola-color-text);
+      background: var(--hola-color-surface-hover);
+    }
+
+    .hc-tab.is-active {
+      color: var(--hola-color-text);
+      background: var(--hola-color-surface);
+      border-color: var(--hola-color-border);
+      box-shadow: var(--hola-shadow-sm);
+      font-weight: var(--hola-weight-medium);
     }
 
     .hc-tab__close {
-      font-size: 1rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      font-size: 14px;
       line-height: 1;
-      color: var(--text-secondary);
-      transition: color var(--transition-base);
+      color: var(--hola-color-text-muted);
     }
 
     .hc-tab__close:hover {
-      color: var(--text-primary);
+      background: var(--hola-color-surface-hover);
+      color: var(--hola-color-text);
     }
 
     .hc-tab-panels {
       position: relative;
       flex: 1;
       min-height: 0;
-      background: var(--surface-elevated);
+      background: var(--hola-color-bg);
     }
 
     .hc-panel-frame {
@@ -711,430 +317,237 @@
     }
 
     .hc-log-panel {
+      --log-panel-height: 260px;
       height: var(--log-panel-height);
-      border-top: 1px solid var(--border-subtle);
-      background: var(--surface-elevated);
-      position: relative;
-      transition: height var(--transition-base);
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--hola-color-border);
+      background: var(--hola-color-surface);
+    }
+
+    .hc-log-panel.is-collapsed {
+      height: auto;
     }
 
     .hc-log-panel__header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0.65rem 1rem;
-      border-bottom: 1px solid var(--border-subtle);
-      background: var(--surface-elevated);
-      font-weight: 500;
+      gap: var(--hola-space-2);
+      padding: 4px var(--hola-space-2) 4px var(--hola-space-4);
+      border-bottom: 1px solid var(--hola-color-border);
+      font-size: var(--hola-text-sm);
+      font-weight: var(--hola-weight-medium);
+    }
+
+    .hc-log-panel.is-collapsed .hc-log-panel__header {
+      border-bottom: 0;
+    }
+
+    .hc-log-panel__header > span {
+      white-space: nowrap;
+    }
+
+    .hc-log-panel__actions {
+      display: flex;
+      align-items: center;
+      gap: var(--hola-space-2);
+      min-width: 0;
     }
 
     .hc-log-panel__frame {
-      position: absolute;
-      inset: 2.5rem 0 0;
-      border: none;
+      flex: 1;
       width: 100%;
-      height: calc(100% - 2.5rem);
+      border: none;
       background: transparent;
-    }
-
-    .hc-log-panel.is-collapsed {
-      height: 48px;
     }
 
     .hc-log-panel.is-collapsed .hc-log-panel__frame {
       display: none;
     }
 
-    .hc-log-panel__actions {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    .hc-log-panel__project {
-      font-size: 0.75rem;
-      color: var(--text-secondary);
-      font-family: "JetBrains Mono", monospace;
-    }
-
-    .hc-log-toggle {
-      appearance: none;
-      border: none;
-      background: transparent;
-      color: var(--text-secondary);
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0.25rem;
-      border-radius: 6px;
-      transition: background var(--transition-base), color var(--transition-base);
-    }
-
-    .hc-log-toggle:hover {
-      background: rgba(86, 102, 245, 0.12);
-      color: var(--color-brand-100);
-    }
-
     .hc-log-toggle svg {
-      transition: transform var(--transition-base);
+      transition: transform var(--hola-duration) var(--hola-easing);
     }
 
     .hc-log-panel.is-collapsed .hc-log-toggle svg {
       transform: rotate(180deg);
     }
 
-    .hc-empty-state {
-      flex: 1;
-      border-radius: var(--border-radius-lg);
-      border: 1px solid var(--border-muted);
-      background: var(--surface-elevated);
-      padding: 3rem;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 1.25rem;
-      text-align: center;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .hc-empty-state h3 {
-      margin: 0;
-      font-size: 1.5rem;
-      font-weight: 600;
-    }
-
-    .hc-empty-state p {
-      margin: 0;
-      color: var(--text-secondary);
-      max-width: 360px;
-      line-height: 1.6;
-    }
-
-    .hc-projects-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-      gap: 1.25rem;
+    .hc-projects {
       width: 100%;
+      max-width: var(--hola-container-width);
+      margin: 0 auto;
     }
 
-    .hc-project-card {
-      border-radius: var(--border-radius-md);
-      background: var(--surface-elevated);
-      padding: 1.15rem 1.2rem;
-      border: 1px solid var(--border-muted);
+    .hc-project-card .hola-card__body {
       display: flex;
       flex-direction: column;
-      gap: 0.6rem;
-      cursor: pointer;
-      transition: transform var(--transition-base), border-color var(--transition-base),
-        box-shadow var(--transition-base);
-    }
-
-    .hc-project-card:hover {
-      transform: translateY(-4px);
-      border-color: rgba(86, 102, 245, 0.4);
-      box-shadow: 0 20px 35px rgba(8, 14, 27, 0.35);
+      gap: var(--hola-space-2);
+      height: 100%;
     }
 
     .hc-project-card__title {
-      font-weight: 600;
-      font-size: 1.05rem;
+      font-weight: var(--hola-weight-semibold);
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .hc-project-card__meta {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 0.8rem;
-      color: var(--text-secondary);
-      font-family: "JetBrains Mono", monospace;
+      gap: var(--hola-space-2);
+      font-size: var(--hola-text-xs);
+      color: var(--hola-color-text-muted);
+      font-family: var(--hola-font-mono);
+      min-width: 0;
     }
 
     .hc-project-card__actions {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .hc-input {
-      width: 100%;
-      border-radius: 10px;
-      padding: 0.75rem 1rem;
-      background: var(--surface-input);
-      border: 1px solid var(--border-muted);
-      color: var(--text-primary);
-      transition: border-color var(--transition-base), box-shadow var(--transition-base);
-    }
-
-    .hc-input:focus {
-      outline: none;
-      border-color: rgba(86, 102, 245, 0.6);
-      box-shadow: 0 0 0 3px rgba(86, 102, 245, 0.18);
-    }
-
-    .hc-form {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-      width: min(420px, 100%);
-      margin: 0 auto;
-      text-align: left;
-    }
-
-    .hc-form p {
-      margin: 0;
-      color: var(--text-secondary);
-    }
-
-    .hc-form__actions {
-      display: flex;
-      gap: 0.75rem;
-      justify-content: flex-end;
-    }
-
-    .hc-sidebar--collapsed .hc-sidebar__body {
-      display: none;
+      margin-top: auto;
+      font-size: var(--hola-text-sm);
     }
 
     @media (max-width: 1024px) {
-      :root {
-        --sidebar-width: min(320px, 86vw);
-        --log-panel-height: 220px;
-      }
-
       .hc-sidebar {
-        position: fixed;
+        position: absolute;
         top: 0;
         bottom: 0;
         left: 0;
-        transform: translateX(-100%);
+        width: min(300px, 86vw);
+        transform: translateX(-105%);
+        transition: transform var(--hola-duration) var(--hola-easing);
         box-shadow: none;
       }
 
       .hc-console.is-sidebar-open .hc-sidebar {
         transform: translateX(0);
-      }
-
-      .hc-sidebar__scrim {
-        display: none;
+        box-shadow: var(--hola-shadow-lg);
       }
 
       .hc-console.is-sidebar-open .hc-sidebar__scrim {
         display: block;
-        position: fixed;
+        position: absolute;
         inset: 0;
-        background: var(--surface-overlay);
-        backdrop-filter: blur(2px);
+        background: var(--hola-color-overlay);
         z-index: 20;
       }
 
-      .hc-sidebar__body {
-        padding: 1.25rem 1.5rem 2.5rem;
-      }
-
       .hc-topbar {
-        padding: 1rem 1.25rem;
-      }
-
-      .hc-workspace__content {
-        padding: 1rem 1.25rem;
+        padding: var(--hola-space-2) var(--hola-space-3);
       }
 
       .hc-topbar__menu {
         display: inline-flex;
       }
 
-      .hc-topbar__user {
-        gap: 0.5rem;
-      }
-    }
-
-    @media (max-width: 720px) {
-      .hc-topbar {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 1rem;
-      }
-
-      .hc-user-meta {
-        align-items: flex-start;
-      }
-
       .hc-workspace__content {
-        padding: 1rem;
+        padding: var(--hola-space-2);
       }
 
-      .hc-surface {
-        border-radius: var(--border-radius-md);
+      .hc-log-panel {
+        --log-panel-height: 200px;
       }
     }
   </style>
-	<script defer src="https://umami.hola.cloud/script.js" data-website-id="c7ea1757-603f-40d9-bb29-fdfa5c828ec1"></script>
 </head>
-<body>
-  <div id="app">
-    <div v-if="user === 'loading'" class="hc-fullscreen-state">
-      <div class="hc-spinner">Validando sesión…</div>
-      <span style="color: var(--text-secondary); font-size: 0.95rem;">Conectando con hola.cloud</span>
+<body class="hola-page">
+  <hola-shell service="console" layout="app" allow-no-project>
+  <!-- platform admins only (/auth/me platform_admin): see admin.html -->
+  <a slot="actions" id="hc-admin-link" class="hola-btn hola-btn--ghost hola-btn--sm" href="admin.html" style="display: none;">Administración</a>
+  <div id="app" v-cloak>
+    <div v-if="user === 'loading'" class="hola-loading hc-state" role="status">
+      <span class="hola-spinner">Validando sesión…</span>
     </div>
 
-    <div v-else-if="user === null" class="hc-card">
-      <h1>Bienvenido a hola.cloud</h1>
-      <p>
-        Administra tus bases de datos, funciones y archivos desde una consola unificada inspirada en un IDE profesional.
-        Inicia sesión para sincronizar tus proyectos.
-      </p>
-      <div style="display: flex; justify-content: center;">
-        <a href="https://hola.cloud/auth/login" class="hc-button">Iniciar sesión</a>
+    <div v-else-if="user === null" class="hc-state">
+      <div class="hola-empty">
+        <img src="img/logo-short.png" alt="" width="48" height="48" style="object-fit: contain;" />
+        <h1 class="hola-empty__title">Bienvenido a hola.cloud</h1>
+        <p class="hola-empty__text">
+          Administra tus bases de datos, funciones y archivos desde una consola unificada.
+          Inicia sesión para sincronizar tus proyectos.
+        </p>
+        <div class="hola-empty__actions">
+          <a :href="loginURL" class="hola-btn hola-btn--primary">Iniciar sesión</a>
+        </div>
       </div>
     </div>
 
     <div
       v-else
       class="hc-console"
-      :class="[
-        { 'hc-sidebar--collapsed': !tricks.showtree && !project },
-        { 'is-sidebar-open': isSidebarOpen && isMobileViewport }
-      ]"
+      :class="{ 'is-sidebar-open': isSidebarOpen && isMobileViewport }"
     >
-      <aside class="hc-sidebar">
-        <div class="hc-sidebar__brand">
-          <img src="img/logo-short.png" alt="hola.cloud" />
-          <div class="hc-sidebar__brand-title">
-            <span>hola.cloud Console</span>
-            <span>Tu plataforma operativa</span>
-          </div>
-        </div>
+      <aside
+        class="hc-sidebar"
+        :class="{ 'hc-sidebar--collapsed': !tricks.showtree && !project }"
+        aria-label="Recursos del proyecto"
+      >
         <div class="hc-sidebar__body">
-          <div class="hc-field" v-if="projects.length">
-            <label id="project-select-label">Proyecto actual</label>
-            <div class="hc-select" ref="projectDropdown">
-              <button
-                type="button"
-                class="hc-select__trigger"
-                :class="{'is-open': projectMenuOpen}"
-                aria-haspopup="listbox"
-                :aria-expanded="projectMenuOpen ? 'true' : 'false'"
-                aria-labelledby="project-select-label"
-                @click="toggleProjectMenu"
-                @keydown.escape.prevent.stop="projectMenuOpen = false"
-              >
-                <span
-                  class="hc-select__label"
-                  :class="{'hc-select__placeholder': !project}"
-                >
-                  {{ project ? project.name : 'Selecciona un proyecto' }}
-                </span>
-                <svg
-                  class="hc-select__chevron"
-                  width="12"
-                  height="12"
-                  viewBox="0 0 12 12"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M2.47 4.47a.75.75 0 0 1 1.06 0L6 6.94l2.47-2.47a.75.75 0 1 1 1.06 1.06l-3 3a.75.75 0 0 1-1.06 0l-3-3a.75.75 0 0 1 0-1.06Z"
-                    fill="currentColor"
-                  />
-                </svg>
-              </button>
-              <ul
-                v-if="projectMenuOpen"
-                class="hc-select__dropdown"
-                role="listbox"
-                aria-labelledby="project-select-label"
-              >
-                <li
-                  v-for="p in projects"
-                  :key="p.id"
-                  class="hc-select__option"
-                  :class="{'is-active': project && project.id === p.id}"
-                  role="option"
-                  :aria-selected="project && project.id === p.id ? 'true' : 'false'"
-                  tabindex="0"
-                  @click="handleProjectChange(p)"
-                  @keydown.enter.prevent.stop="handleProjectChange(p)"
-                  @keydown.space.prevent.stop="handleProjectChange(p)"
-                  @keydown.escape.prevent.stop="projectMenuOpen = false"
-                >
-                  <span>{{ p.name }}</span>
-                  <span class="hc-select__meta">{{ p.id }}</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <div class="hc-sidebar-section" v-if="project">
-            <div class="hc-sidebar-section__title">Bases de datos</div>
-            <ul class="hc-nav-list">
+          <section v-if="project" aria-labelledby="sec-dbs">
+            <h2 class="hc-sidebar-section__title" id="sec-dbs">Bases de datos</h2>
+            <ul class="hc-nav-list" v-if="tree.databases.length">
               <li v-for="database in tree.databases" :key="database.id">
-                <div class="hc-nav-item" @click="expandDatabase(database)">
-                  <div class="hc-nav-item__label">
-                    <img src="img/icon-db.png" alt="Base de datos" />
-                    <span>{{ database.name }}</span>
-                  </div>
-                  <span class="hc-nav-item__meta">{{ database.open ? '−' : '+' }}</span>
-                </div>
+                <button
+                  type="button"
+                  class="hc-nav-item"
+                  :aria-expanded="database.open ? 'true' : 'false'"
+                  @click="expandDatabase(database)"
+                >
+                  <img src="img/icon-db.png" alt="" />
+                  <span class="hc-nav-item__label">{{ database.name }}</span>
+                  <span class="hc-nav-item__meta" aria-hidden="true">{{ database.open ? '−' : '+' }}</span>
+                </button>
                 <ul class="hc-nav-children" v-if="database.open">
-                  <li
-                    class="hc-nav-child"
-                    v-for="collection in database.collections"
-                    :key="collection.name"
-                    @click.stop="openCollection(database, collection)"
-                  >
-                    <img
-                      src="https://inceptiondb.hola.cloud/v2/img/icon-collection.svg"
-                      alt="Colección"
-                      style="height: 16px; filter: invert(82%) saturate(120%);"
-                    />
-                    <span>{{ collection.name }}</span>
+                  <li v-for="collection in database.collections" :key="collection.name">
+                    <button type="button" class="hc-nav-item" @click.stop="openCollection(database, collection)">
+                      <img
+                        class="hc-collection-icon"
+                        :src="holaURL('inceptiondb') + '/v2/img/icon-collection.svg'"
+                        alt=""
+                      />
+                      <span class="hc-nav-item__label">{{ collection.name }}</span>
+                    </button>
                   </li>
                 </ul>
               </li>
             </ul>
-          </div>
+            <p class="hc-sidebar-empty" v-else>Sin bases de datos.</p>
+          </section>
 
-          <div class="hc-sidebar-section" v-if="project">
-            <div class="hc-sidebar-section__title">Buckets</div>
-            <template v-if="tree.buckets.length">
-              <ul class="hc-nav-list">
-                <li v-for="bucket in tree.buckets" :key="bucket.id || bucket.name">
-                  <div class="hc-nav-item" @click="openBucket(bucket)">
-                    <div class="hc-nav-item__label">
-                      <img src="img/icon-files.png" alt="Bucket" />
-                      <span>{{ bucket.name || bucket.id }}</span>
-                    </div>
-                    <span class="hc-nav-item__meta" v-if="bucket.description">{{ bucket.description }}</span>
-                  </div>
-                </li>
-              </ul>
-            </template>
-            <div class="hc-empty-state" v-else style="padding: 1.25rem;">
-              <p style="margin: 0; color: var(--text-secondary);">Sin buckets en este proyecto.</p>
-            </div>
-          </div>
-
-          <div class="hc-sidebar-section" v-if="project">
-            <div class="hc-sidebar-section__title">Lambdas</div>
-            <ul class="hc-nav-list">
-              <li v-for="lambda in tree.lambdas" :key="lambda.id">
-                <div class="hc-nav-item" @click="openLambda(lambda)" :title="lambda.name">
-                  <div class="hc-nav-item__label">
-                    <img src="img/icon-lambda.png" alt="Lambda" />
-                    <span>{{ lambda.method }} {{ lambda.path }}</span>
-                  </div>
-                </div>
+          <section v-if="project" aria-labelledby="sec-buckets">
+            <h2 class="hc-sidebar-section__title" id="sec-buckets">Buckets</h2>
+            <ul class="hc-nav-list" v-if="tree.buckets.length">
+              <li v-for="bucket in tree.buckets" :key="bucket.id || bucket.name">
+                <button type="button" class="hc-nav-item" @click="openBucket(bucket)">
+                  <img src="img/icon-files.png" alt="" />
+                  <span class="hc-nav-item__label">{{ bucket.name || bucket.id }}</span>
+                  <span class="hc-nav-item__meta" v-if="bucket.description">{{ bucket.description }}</span>
+                </button>
               </li>
             </ul>
-          </div>
+            <p class="hc-sidebar-empty" v-else>Sin buckets en este proyecto.</p>
+          </section>
 
-          <div class="hc-sidebar-section" v-if="!projects.length && !loading.fetch">
-            <div class="hc-empty-state" style="padding: 1.5rem;">
-              <h3>Sin proyectos todavía</h3>
-              <p>Crea tu primer proyecto desde el panel derecho para habilitar la navegación.</p>
-            </div>
+          <section v-if="project" aria-labelledby="sec-lambdas">
+            <h2 class="hc-sidebar-section__title" id="sec-lambdas">Lambdas</h2>
+            <ul class="hc-nav-list" v-if="tree.lambdas.length">
+              <li v-for="lambda in tree.lambdas" :key="lambda.id">
+                <button type="button" class="hc-nav-item" @click="openLambda(lambda)" :title="lambda.name">
+                  <img src="img/icon-lambda.png" alt="" />
+                  <span class="hc-nav-item__label hola-mono">{{ lambda.method }} {{ lambda.path }}</span>
+                </button>
+              </li>
+            </ul>
+            <p class="hc-sidebar-empty" v-else>Sin lambdas.</p>
+          </section>
+
+          <div v-if="!projects.length && !loading.fetch" class="hola-empty" style="padding: 1.5rem;">
+            <h3 class="hola-empty__title">Sin proyectos todavía</h3>
+            <p class="hola-empty__text">Crea tu primer proyecto desde el panel derecho para habilitar la navegación.</p>
           </div>
         </div>
       </aside>
@@ -1146,121 +559,154 @@
 
       <main class="hc-workspace">
         <header class="hc-topbar">
-          <div class="hc-topbar__left">
-            <button
-              type="button"
-              class="hc-icon-button hc-topbar__menu"
-              aria-label="Alternar navegación"
-              @click="toggleSidebar"
-            >
-              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                <path
-                  d="M3 5h14M3 10h14M3 15h10"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                />
-              </svg>
-            </button>
-            <div class="hc-topbar__title">
-              <h2>Panel de control</h2>
-              <span>{{ project ? project.name : 'Selecciona un proyecto para comenzar' }}</span>
-            </div>
-          </div>
-          <div class="hc-topbar__user">
-            <img :src="user.picture" alt="Avatar" class="hc-avatar" />
-            <div class="hc-user-meta">
-              <strong>{{ user.nick }}</strong>
-              <a href="/auth/logout">Cerrar sesión</a>
-            </div>
+          <button
+            type="button"
+            class="hola-btn hola-btn--sm hc-topbar__menu"
+            :aria-expanded="isSidebarOpen ? 'true' : 'false'"
+            @click="toggleSidebar"
+            v-if="project || tricks.showtree"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.5" />
+              <path d="M6 3v10" stroke="currentColor" stroke-width="1.5" />
+            </svg>
+            Recursos
+          </button>
+          <div class="hc-topbar__title">
+            <h1>Panel de control</h1>
+            <p>{{ project ? project.name : 'Selecciona un proyecto para comenzar' }}</p>
           </div>
         </header>
 
         <section class="hc-workspace__content">
-          <div v-if="loading.fetch" class="hc-empty-state">
-            <div class="hc-spinner">Cargando proyectos…</div>
-            <p>Estamos sincronizando tus recursos y configuraciones.</p>
+          <div v-if="loading.fetch" class="hola-loading" role="status">
+            <span class="hola-spinner">Cargando proyectos…</span>
           </div>
 
           <template v-else>
-            <div v-if="!projects.length" class="hc-surface" style="padding: 2.5rem; align-items: center;">
-              <form class="hc-form" @submit.prevent="createProject">
-                <div>
-                  <h2 style="margin: 0 0 0.5rem; font-size: 1.5rem;">Crea tu primer proyecto</h2>
-                  <p>Define un nombre para tu proyecto y comenzaremos a preparar tu espacio de trabajo.</p>
+            <div v-if="!projects.length" class="hc-projects hola-container--narrow" style="margin: auto;">
+              <form class="hola-card" @submit.prevent="createProject">
+                <div class="hola-card__body hola-form">
+                  <div>
+                    <h2 style="margin: 0 0 0.5rem;">Crea tu primer proyecto</h2>
+                    <p class="hola-muted" style="margin: 0;">
+                      Define un nombre para tu proyecto y comenzaremos a preparar tu espacio de trabajo.
+                    </p>
+                  </div>
+                  <div class="hola-field">
+                    <label class="hola-label" for="first-project-name">Nombre del proyecto</label>
+                    <input
+                      id="first-project-name"
+                      class="hola-input"
+                      type="text"
+                      placeholder="Mi proyecto"
+                      v-model="inputs.name"
+                      autofocus
+                    />
+                  </div>
+                  <div v-if="createError" class="hola-alert hola-alert--danger" role="alert">
+                    <p>{{ createError }}</p>
+                  </div>
                 </div>
-                <input
-                  class="hc-input"
-                  type="text"
-                  placeholder="Nombre del proyecto"
-                  v-model="inputs.name"
-                  autofocus
-                />
-                <div class="hc-form__actions">
-                  <button type="submit" class="hc-button" :disabled="!inputs.name.trim()">Crear proyecto</button>
+                <div class="hola-card__footer">
+                  <button type="submit" class="hola-btn hola-btn--primary" :disabled="!inputs.name.trim()">Crear proyecto</button>
                 </div>
               </form>
             </div>
 
-            <div v-else-if="project === null" class="hc-surface" style="padding: 2rem; overflow: auto;">
-              <div style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
+            <div v-else-if="project === null" class="hc-projects">
+              <div class="hola-page-header">
                 <div>
-                  <h2 style="margin: 0; font-size: 1.4rem;">Tus proyectos</h2>
-                  <p style="margin: 0; color: var(--text-secondary);">Selecciona un proyecto para activar el panel de trabajo.</p>
+                  <h2 class="hola-page-header__title">Tus proyectos</h2>
+                  <p class="hola-page-header__subtitle">Selecciona un proyecto para activar el panel de trabajo.</p>
                 </div>
-                <button
-                  v-if="!inputs.showNewProject"
-                  class="hc-button"
-                  type="button"
-                  @click="inputs.showNewProject = true"
+                <div class="hola-page-header__actions">
+                  <button
+                    v-if="!inputs.showNewProject"
+                    class="hola-btn hola-btn--primary"
+                    type="button"
+                    @click="inputs.showNewProject = true"
+                  >
+                    Nuevo proyecto
+                  </button>
+                </div>
+              </div>
+
+              <form
+                v-if="inputs.showNewProject"
+                class="hola-card"
+                @submit.prevent="createProject"
+                style="margin-bottom: var(--hola-space-5);"
+              >
+                <div class="hola-card__body hola-form">
+                  <h3 style="margin: 0;">Crear un nuevo proyecto</h3>
+                  <div class="hola-field">
+                    <label class="hola-label" for="new-project-name">Nombre del proyecto</label>
+                    <input
+                      id="new-project-name"
+                      class="hola-input"
+                      type="text"
+                      placeholder="Mi proyecto"
+                      v-model="inputs.name"
+                      autofocus
+                    />
+                  </div>
+                  <div v-if="createError" class="hola-alert hola-alert--danger" role="alert">
+                    <p>{{ createError }}</p>
+                  </div>
+                </div>
+                <div class="hola-card__footer">
+                  <button type="button" class="hola-btn" @click="cancelNewProject">Cancelar</button>
+                  <button type="submit" class="hola-btn hola-btn--primary" :disabled="!inputs.name.trim()">Crear</button>
+                </div>
+              </form>
+
+              <div class="hola-grid">
+                <div
+                  class="hola-card hola-card--interactive hc-project-card"
+                  v-for="p in projects"
+                  :key="p.id"
+                  role="link"
+                  tabindex="0"
+                  :aria-label="'Abrir el proyecto ' + (p.name || p.id)"
+                  @click="selectProject(p)"
+                  @keydown.enter.prevent="selectProject(p)"
                 >
-                  Nuevo proyecto
-                </button>
-              </div>
-
-              <div class="hc-projects-grid">
-                <div class="hc-project-card" v-for="p in projects" :key="p.id" @click="selectProject(p)">
-                  <div class="hc-project-card__title">{{ p.name }}</div>
-                  <div class="hc-project-card__meta">
-                    <span>{{ p.id }}</span>
-                    <span v-if="p.owners && p.owners.length > 1">{{ p.owners.length }} 👤</span>
-                  </div>
-                  <div class="hc-project-card__actions">
-                    <a :href="'https://' + p.host" v-if="p.host" target="_blank" @click.stop>Ver sitio</a>
-                    <span v-else style="color: var(--text-secondary); font-size: 0.8rem;">Sin host asignado</span>
+                  <div class="hola-card__body">
+                    <div class="hc-project-card__title">{{ p.name || p.id }} <span v-if="p.suspended" class="hola-badge hola-badge--warning">suspendido</span></div>
+                    <div class="hc-project-card__meta">
+                      <span class="hola-truncate">{{ p.id }}</span>
+                      <span
+                        v-if="p.owners && p.owners.length > 1"
+                        class="hola-badge"
+                        :title="p.owners.length + ' propietarios'"
+                      >{{ p.owners.length }} 👤</span>
+                    </div>
+                    <div class="hc-project-card__actions">
+                      <a :href="'https://' + p.host" v-if="p.host" target="_blank" rel="noopener" @click.stop>Ver sitio</a>
+                      <span v-else class="hola-muted hola-small">Sin host asignado</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-
-              <div v-if="inputs.showNewProject" style="margin-top: 2rem;">
-                <form class="hc-form" @submit.prevent="createProject" style="margin: 0;">
-                  <h3 style="margin: 0 0 0.5rem;">Crear un nuevo proyecto</h3>
-                  <input
-                    class="hc-input"
-                    type="text"
-                    placeholder="Nombre del proyecto"
-                    v-model="inputs.name"
-                    autofocus
-                  />
-                  <div class="hc-form__actions">
-                    <button type="button" class="hc-button hc-button--ghost" @click="cancelNewProject">Cancelar</button>
-                    <button type="submit" class="hc-button" :disabled="!inputs.name.trim()">Crear</button>
-                  </div>
-                </form>
               </div>
             </div>
 
             <div v-else class="hc-surface">
-              <div class="hc-tabs" role="tablist">
+              <div v-if="project && project.suspended" class="hola-alert hola-alert--warning" role="status" style="margin: 0 0 var(--hola-space-3);">
+                <p><strong>Proyecto suspendido.</strong> La administración de hola.cloud ha suspendido este proyecto: sus hosts muestran un aviso de suspensión y sus claves de API no funcionan. Puedes consultarlo, pero no cambiarlo. Escribe a soporte si crees que es un error.</p>
+              </div>
+              <div class="hc-tabs" role="tablist" aria-label="Paneles abiertos">
                 <button
                   v-for="(t, i) in tabs"
                   :key="t.name + i"
                   class="hc-tab"
                   :class="{'is-active': tab === i}"
                   type="button"
+                  role="tab"
+                  :aria-selected="tab === i ? 'true' : 'false'"
                   @click="tab = i"
                 >
-                  <img :src="t.icon" :alt="t.name" />
+                  <img :src="t.icon" alt="" />
                   <span>{{ t.name }}</span>
                   <span
                     v-if="t.hideClose !== true"
@@ -1285,11 +731,12 @@
                 <div class="hc-log-panel__header">
                   <span>Logs en vivo</span>
                   <div class="hc-log-panel__actions">
-                    <span class="hc-log-panel__project" v-if="project">{{ project.id }}</span>
+                    <span class="hola-badge hola-badge--mono hola-truncate" v-if="project">{{ project.id }}</span>
                     <button
                       type="button"
-                      class="hc-log-toggle"
+                      class="hola-btn hola-btn--ghost hola-btn--sm hc-log-toggle"
                       :aria-expanded="logsCollapsed ? 'false' : 'true'"
+                      :aria-label="logsCollapsed ? 'Mostrar logs' : 'Ocultar logs'"
                       @click="toggleLogsPanel"
                     >
                       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
@@ -1313,9 +760,10 @@
       </main>
     </div>
   </div>
+  </hola-shell>
 
   <script src="lib/vue.global.prod.js"></script>
-  <script src="https://unpkg.com/vue-router@4.2.5/dist/vue-router.global.prod.js"></script>
+  <script src="lib/vue-router@4.2.5.js"></script>
   <script>
     const { createApp } = Vue;
     const { createRouter, createWebHashHistory } = VueRouter;
@@ -1326,23 +774,41 @@
       fakeHeaders['X-Glue-Authentication'] = '{"user":{"id":"user1"}}';
     }
 
-    let base = '';
-    let baseprojects = 'https://projects.hola.cloud';
-    let baseinception = 'https://inceptiondb.hola.cloud';
-    let baselambdas = 'https://lambda.hola.cloud';
-    let basefiles = 'https://files.hola.cloud';
+    // Readable text of an API error body: {"error": "text"} or, from
+    // holaidentity.WriteError, {"error": {code, message, hint}} (message
+    // plus hint). '' when the body says nothing readable.
+    function errorMessage(body) {
+      const e = body && typeof body === 'object' ? body.error : null;
+      if (typeof e === 'string') return e;
+      if (e && typeof e === 'object') {
+        const text = e.message || e.description || e.code || '';
+        return text && e.hint ? text + '. ' + e.hint : text;
+      }
+      return '';
+    }
+
+    let baseprojects = holaURL('projects');
+    let baseinception = holaURL('inceptiondb');
+    let baselambdas = holaURL('lambda');
+    let basefiles = holaURL('files');
     if (localdev) {
       baseprojects = '/fakeapi/projectsapi';
       baseinception = '/fakeapi/inceptionapi';
       baselambdas = '/fakeapi/lambdasapi';
       basefiles = '/fakeapi/filesapi';
-      base = '/fakeapi/authapi';
     }
+
+    // The project lives in the shell (shared by every hola.cloud UI) and in
+    // this console's hash route (#/<project>?tab=..); ?project=<id> in the
+    // URL wins over the route when the page is opened.
+    const urlHasProject = new URLSearchParams(document.location.search).has('project');
 
     const routes = [
       {
         path: '/:projectId?',
         name: 'home',
+        // the page is the app itself: the route only carries state
+        component: { render: () => null },
       },
     ];
 
@@ -1367,12 +833,14 @@
             name: '',
             showNewProject: false,
           },
+          createError: '',
           tabs: [
             { icon: 'img/icon-db.png', name: 'InceptionDB', url: 'about:blank', hideClose: true },
             { icon: 'img/icon-lambda.png', name: 'Lambdas', url: 'about:blank', hideClose: true },
             { icon: 'img/icon-config.png', name: 'Config', url: 'about:blank', hideClose: true },
             { icon: 'img/icon-files.png', name: 'Archivos', url: 'about:blank', hideClose: true },
             { icon: 'img/icon-projects.png', name: 'Projects API', url: 'about:blank', hideClose: true },
+            { icon: 'img/icon-usage.svg', name: 'Uso', url: 'about:blank', hideClose: true },
           ],
           tab: 0,
           project_id: '',
@@ -1385,7 +853,6 @@
             showtree: false,
           },
           keySequence: '',
-          projectMenuOpen: false,
           isSidebarOpen: false,
           isMobileViewport: false,
           logsCollapsed: false,
@@ -1399,17 +866,19 @@
           if (!this.project) {
             return 'about:blank';
           }
-          return 'https://instantlogs.hola.cloud/?embed&project=' + encodeURIComponent(this.project.id);
+          return holaURL('instantlogs') + '/?embed&project=' + encodeURIComponent(this.project.id);
+        },
+        loginURL() {
+          return HolaUI.loginURL();
         },
       },
       created() {
         this.restoreStateFromRoute(this.$route);
       },
       mounted() {
-        this.fetchProjects();
-        this.fetchCurrentUser();
+        // after the route restore of created() has finished (routeReady)
+        this.$nextTick(() => this.attachShell());
         document.addEventListener('keyup', this.handleKeySequence, true);
-        document.addEventListener('click', this.handleGlobalClick, true);
         this.viewportQuery = window.matchMedia('(max-width: 1024px)');
         this.isMobileViewport = this.viewportQuery.matches;
         if (typeof this.viewportQuery.addEventListener === 'function') {
@@ -1420,7 +889,9 @@
       },
       beforeUnmount() {
         document.removeEventListener('keyup', this.handleKeySequence, true);
-        document.removeEventListener('click', this.handleGlobalClick, true);
+        document.removeEventListener('hola-user-change', this.handleShellUser);
+        document.removeEventListener('hola-projects-change', this.handleShellProjects);
+        document.removeEventListener('hola-project-change', this.handleShellProject);
         if (this.viewportQuery) {
           if (typeof this.viewportQuery.removeEventListener === 'function') {
             this.viewportQuery.removeEventListener('change', this.handleViewportChange);
@@ -1462,6 +933,72 @@
         },
       },
       methods: {
+        // --- shell (user, projects and active project) ----------------------
+        attachShell() {
+          const shell = window.holaShell;
+          this.user = shell.user === undefined ? 'loading' : shell.user;
+          this.setProjects(shell.projects);
+          if (this.user && this.user !== 'loading') {
+            this.syncUser(this.user);
+          }
+          const routeProject = this.project_id;
+          // keep the tab/logs state of the route on the first selection
+          if (!urlHasProject && routeProject) {
+            // a console link (#/<project>) opened without ?project=
+            if (shell.project !== routeProject) {
+              shell.setProject(routeProject, { source: 'url' });
+            }
+            this.applyShellProject(routeProject, { resetTab: false });
+          } else {
+            this.applyShellProject(shell.project, { resetTab: false });
+          }
+          document.addEventListener('hola-user-change', this.handleShellUser);
+          document.addEventListener('hola-projects-change', this.handleShellProjects);
+          document.addEventListener('hola-project-change', this.handleShellProject);
+        },
+        handleShellUser(event) {
+          this.user = event.detail.user;
+          if (this.user) {
+            this.syncUser(this.user);
+          }
+        },
+        syncUser(user) {
+          if (localdev) {
+            fakeHeaders['X-Glue-Authentication'] = JSON.stringify({ user });
+          }
+        },
+        handleShellProjects(event) {
+          this.setProjects(event.detail.projects);
+          if (this.project_id && (!this.project || this.project.id !== this.project_id)) {
+            this.applyShellProject(this.project_id);
+          } else if (this.project) {
+            const fresh = this.projects.find((p) => p.id === this.project.id);
+            if (fresh) {
+              this.project = fresh;
+            }
+          }
+        },
+        handleShellProject(event) {
+          this.applyShellProject(event.detail.project);
+        },
+        setProjects(list) {
+          this.projects = Array.isArray(list) ? list.slice() : [];
+        },
+        applyShellProject(id, options = {}) {
+          if (!id) {
+            if (this.project || this.project_id) {
+              this.handleProjectChange(null);
+            }
+            return;
+          }
+          if (this.project && this.project.id === id) {
+            return;
+          }
+          const match = this.projects.find((proj) => proj.id === id) || { id, name: id };
+          this.selectProject(match, options);
+        },
+
+        // --- route ---------------------------------------------------------
         restoreStateFromRoute(route) {
           if (!route) {
             return;
@@ -1499,6 +1036,13 @@
             }
           } else if (!this.project_id) {
             this.project = null;
+          }
+          // back/forward between projects: keep the shell in step
+          if (window.holaShell && this.user !== 'loading') {
+            const shell = window.holaShell;
+            if (shell.project !== this.project_id && (this.project_id || shell.project)) {
+              shell.setProject(this.project_id, { source: 'app' });
+            }
           }
           const finalizeRouteRestore = () => {
             this.isRestoringRoute = false;
@@ -1584,89 +1128,29 @@
             this.tricks.showtree = !this.tricks.showtree;
           }
         },
-        toggleProjectMenu() {
-          if (!this.projects.length) {
-            return;
-          }
-          this.projectMenuOpen = !this.projectMenuOpen;
-        },
-        handleGlobalClick(event) {
-          if (!this.projectMenuOpen) {
-            return;
-          }
-          const dropdown = this.$refs.projectDropdown;
-          if (dropdown && !dropdown.contains(event.target)) {
-            this.projectMenuOpen = false;
-          }
-        },
         handleViewportChange(event) {
           this.isMobileViewport = event.matches;
           if (!event.matches) {
             this.isSidebarOpen = false;
           }
-          this.projectMenuOpen = false;
         },
         toggleSidebar() {
           if (!this.isMobileViewport) {
             return;
           }
-          this.projectMenuOpen = false;
           this.isSidebarOpen = !this.isSidebarOpen;
         },
         closeSidebar() {
           this.isSidebarOpen = false;
-          this.projectMenuOpen = false;
         },
         toggleLogsPanel() {
           this.logsCollapsed = !this.logsCollapsed;
         },
-        fetchCurrentUser() {
-          fetch(base + '/auth/me', { credentials: 'include' })
-            .then((resp) => resp.json())
-            .then((user) => {
-              if (user.error) {
-                this.user = null;
-                return;
-              }
-              this.user = user;
-              if (localdev) {
-                fakeHeaders['X-Glue-Authentication'] = JSON.stringify({ user });
-              }
-              if (this.project_id) {
-                this.fetchTree();
-              }
-              this.fetchProjects();
-            })
-            .catch(() => {
-              this.user = null;
-            });
-        },
-        fetchProjects() {
+        refreshProjects() {
           this.loading.fetch += 1;
-          fetch(baseprojects + '/v0/projects', { headers: {}, credentials: 'include' })
-            .then((resp) => resp.json())
-            .then((values) => {
-              if (!Array.isArray(values)) {
-                values = [];
-              }
-              values.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-              this.projects = values;
-              if (!this.projects.length) {
-                this.projectMenuOpen = false;
-              }
-              if (!this.project && this.project_id) {
-                const match = this.projects.find((proj) => proj.id === this.project_id);
-                if (match) {
-                  this.selectProject(match, { resetTab: false, skipRouteUpdate: true });
-                }
-              }
-            })
-            .catch(() => {
-              // no-op, errors handled silently to avoid breaking UI
-            })
-            .finally(() => {
-              this.loading.fetch = Math.max(0, this.loading.fetch - 1);
-            });
+          return window.holaShell.refreshProjects().finally(() => {
+            this.loading.fetch = Math.max(0, this.loading.fetch - 1);
+          });
         },
         fetchTree() {
           if (!this.project_id) {
@@ -1772,14 +1256,21 @@
         },
         selectProject(project, options = {}) {
           const { resetTab = true, skipRouteUpdate = false } = options;
-          this.projectMenuOpen = false;
+          const changed = !this.project || this.project.id !== project.id;
           this.project = project;
           this.project_id = project.id;
+          if (window.holaShell && window.holaShell.project !== project.id) {
+            window.holaShell.setProject(project.id, { source: 'app' });
+          }
           if (this.isMobileViewport) {
             this.closeSidebar();
           }
           if (localdev) {
             fakeHeaders['X-Project'] = project.id;
+          }
+          if (changed) {
+            // panels opened for the previous project do not belong here
+            this.tabs = this.tabs.filter((t) => t.hideClose === true);
           }
           this.updateCoreTabs();
           this.fetchTree();
@@ -1795,12 +1286,14 @@
           if (!project) {
             this.project = null;
             this.project_id = '';
-            this.projectMenuOpen = false;
             this.logsCollapsed = false;
             this.tree.databases = [];
             this.tree.lambdas = [];
             this.tree.buckets = [];
             delete fakeHeaders['X-Project'];
+            if (window.holaShell && window.holaShell.project) {
+              window.holaShell.setProject('', { source: 'app' });
+            }
             this.commitRouteState({ projectId: '' }, { push: true });
             return;
           }
@@ -1812,11 +1305,13 @@
           }
           const projectParam = encodeURIComponent(this.project.id);
           const urls = [
-            'https://inceptiondb.hola.cloud/?embed&project=' + projectParam,
-            'https://lambda.hola.cloud/?embed&project=' + projectParam,
-            'https://config.hola.cloud/?embed&project=' + projectParam,
-            'https://files.hola.cloud/?embed&project=' + projectParam,
-            'https://projects.hola.cloud/?embed&project=' + projectParam,
+            holaURL('inceptiondb') + '/?embed&project=' + projectParam,
+            holaURL('lambda') + '/?embed&project=' + projectParam,
+            holaURL('config') + '/?embed&project=' + projectParam,
+            holaURL('files') + '/?embed&project=' + projectParam,
+            holaURL('projects') + '/?embed&project=' + projectParam,
+            // usage of the project, served by this console (same origin)
+            'usage.html?embed&project=' + projectParam,
           ];
           urls.forEach((url, index) => {
             if (this.tabs[index]) {
@@ -1835,7 +1330,7 @@
             return;
           }
           const url =
-            'https://lambda.hola.cloud/?embed&project=' +
+            holaURL('lambda') + '/?embed&project=' +
             encodeURIComponent(this.project_id) +
             '#/lambdas/' +
             lambda.id;
@@ -1860,7 +1355,7 @@
           }
           const bucketId = bucket && (bucket.id || bucket.name);
           const baseUrl =
-            'https://files.hola.cloud/?embed&project=' + encodeURIComponent(this.project_id);
+            holaURL('files') + '/?embed&project=' + encodeURIComponent(this.project_id);
           const url = bucketId ? baseUrl + '#/buckets/' + encodeURIComponent(bucketId) : baseUrl;
           const existingIndex = this.tabs.findIndex((tab) => tab.url === url);
           if (existingIndex >= 0) {
@@ -1885,7 +1380,7 @@
             return;
           }
           const url =
-            'https://inceptiondb.hola.cloud/?embed&project=' +
+            holaURL('inceptiondb') + '/?embed&project=' +
             encodeURIComponent(this.project_id) +
             '#/databases/' +
             database.id +
@@ -1913,6 +1408,7 @@
           const body = {
             name: this.inputs.name,
           };
+          this.createError = '';
           fetch(baseprojects + '/v0/projects', {
             method: 'POST',
             headers: {},
@@ -1922,6 +1418,7 @@
             .then((resp) => resp.json())
             .then((project) => {
               if (!project || !project.id) {
+                this.createError = errorMessage(project) || 'No se pudo crear el proyecto.';
                 return;
               }
               this.projects.push(project);
@@ -1929,16 +1426,30 @@
               this.inputs.name = '';
               this.inputs.showNewProject = false;
               this.selectProject(project);
+              this.refreshProjects();
+            })
+            .catch(() => {
+              this.createError = 'No se pudo conectar con la API de proyectos.';
             });
         },
         cancelNewProject() {
           this.inputs.name = '';
           this.inputs.showNewProject = false;
+          this.createError = '';
         },
       },
     });
+    // "Administración" in the bar for platform admins (Glue adds
+    // platform_admin to /auth/me only on platform hosts)
+    function showAdminLink(user) {
+      document.getElementById('hc-admin-link').style.display = user && user.platform_admin === true ? '' : 'none';
+    }
+    document.addEventListener('hola-user-change', (event) => showAdminLink(event.detail.user));
+    HolaUI.ready().then((r) => showAdminLink(r && r.user), () => showAdminLink(null));
+
+    app.config.globalProperties.holaURL = window.holaURL;
     app.use(router);
-    router.isReady().then(() => {
+    Promise.all([router.isReady(), HolaUI.ready()]).then(() => {
       app.mount('#app');
     });
   </script>
