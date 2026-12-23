@@ -267,7 +267,7 @@
               <p>{{ tn('projects.resumeFailed', runApps.resume_failed) }}</p>
               <p><button class="hola-btn hola-btn--sm" type="button" @click="openAction('restart')">{{ t('actions.restart.button') }}</button></p>
             </div>
-            <div v-if="project.deleted" class="hola-alert hola-alert--danger"><p><strong>{{ t('projects.deletedTitle') }}</strong> {{ t('projects.deletedEffects') }}</p></div>
+            <div v-if="project.deleted" class="hola-alert hola-alert--danger"><p><strong>{{ t('projects.deletedTitle') }}</strong> {{ t('projects.deletedEffects') }}</p><p v-if="deletedSince">{{ t('projects.deletedApps', { date: date(deletedSince) }) }}</p></div>
             <dl class="xa-dl">
               <dt>{{ t('common.id') }}</dt><dd class="hola-mono">{{ project.id }}</dd>
               <dt>{{ t('projects.owners') }}</dt>

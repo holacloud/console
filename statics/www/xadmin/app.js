@@ -327,6 +327,7 @@
         const r = this.projectLimits && this.projectLimits.limits.find((x) => x.key === 'run.max_containers');
         return this.runApps ? this.runApps.active : (r && r.own) || 0;
       },
+      deletedSince() { return L.deletedSince(this.services); },
       runApps() { return this.projectLimits && this.projectLimits.apps; },
       configLists() {
         return [{ id: 'config', title: t('config.title'), none: t('config.none'), items: this.project.config },
@@ -775,7 +776,7 @@
             if (op === 'delete' || op === 'suspend' || op === 'ban') body.confirm = d.typeName ? d.confirm.trim() : d.id;
             done = (res) => t('actions.' + d.op + (res.changed ? '.done' : '.noop'), {
               name: d.name, keys: tn('actions.keysCount', res.revoked_keys || 0), hosts: tn('actions.hostsCount', (res.released_hosts || []).length), sessions: tn('actions.sessionsCount', res.closed_sessions || 0),
-            }) + appsText(res.apps, op === 'suspend');
+            }) + appsText(res.apps, op !== 'resume');
             break;
           }
           case 'plan':
@@ -803,7 +804,7 @@
         d.error = '';
         call('POST', path, body).then((res) => {
           this.closeDialog();
-          this.notice = { kind: L.appsLevel(res.apps, d.op === 'suspend'), text: done(res), items: ((res.apps && res.apps.items) || []).filter((i) => i.error) };
+          this.notice = { kind: L.appsLevel(res.apps, d.op !== 'resume' && d.op !== 'restart'), text: done(res), items: ((res.apps && res.apps.items) || []).filter((i) => i.error) };
           this.load();
         }, (err) => {
           d.busy = false;
@@ -816,7 +817,7 @@
     }),
   });
 
-  // what a suspension or a resume did to the apps, after the main sentence
+  // what a suspension, a deletion or a resume did to the apps, after the main sentence
   function appsText(apps, suspending) {
     const parts = L.appsParts(apps, suspending).map((p) => (p.n === undefined ? t('actions.apps.' + p.key, { error: p.error || t('errors.noDetail') }) : tn('actions.apps.' + p.key, p.n)));
     return parts.length ? ' ' + t('actions.apps.all', { list: parts.join('; ') }) : '';

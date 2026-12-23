@@ -258,7 +258,7 @@
     return /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(host) ? loc.protocol + '//' + host + (loc.port ? ':' + loc.port : '') + '/' : '';
   }
 
-  // The apps of a suspended or resumed project (AppsResult of Glue), as the
+  // The apps of a suspended, deleted or resumed project (AppsResult of Glue), as the
   // texts actions.apps.* to show. Nothing to say without Run, or when an old
   // Run had nothing to start.
   function appsParts(apps, suspending) {
@@ -272,11 +272,17 @@
     ].filter((p) => p.n > 0);
     return parts.length ? parts : [{ key: suspending ? 'noneStopped' : 'noneStarted' }];
   }
+  // since when Run knows that the project is deleted ('' without apps there)
+  function deletedSince(services) {
+    const run = (services || []).find((s) => s.service === 'run');
+    const r = ((run && run.resources) || []).find((x) => x.details && x.details.project_deleted_at);
+    return r ? r.details.project_deleted_at : '';
+  }
   // kind of the notice: a warning when the apps are not as the action says
   function appsLevel(apps, suspending) {
     return appsParts(apps, suspending).some((p) => ['unsupported', 'error', 'notStopped', 'notStarted'].includes(p.key)) ? 'warning' : 'ok';
   }
 
-  return { appsParts, appsLevel, LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, generous, sameValue, auditChange, planEffects, shortResource, ratio, uselessRaises, attention, parseHash, buildHash, safeURL, hostURL, date, day,
+  return { deletedSince, appsParts, appsLevel, LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, generous, sameValue, auditChange, planEffects, shortResource, ratio, uselessRaises, attention, parseHash, buildHash, safeURL, hostURL, date, day,
     number: (n) => num.format(n), percent: (n) => pct.format(n) };
 });
