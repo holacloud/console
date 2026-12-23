@@ -325,8 +325,9 @@
       services() { return (this.s.resources.data && this.s.resources.data.services) || []; },
       runActive() {
         const r = this.projectLimits && this.projectLimits.limits.find((x) => x.key === 'run.max_containers');
-        return (r && r.own) || 0;
+        return this.runApps ? this.runApps.active : (r && r.own) || 0;
       },
+      runApps() { return this.projectLimits && this.projectLimits.apps; },
       configLists() {
         return [{ id: 'config', title: t('config.title'), none: t('config.none'), items: this.project.config },
           { id: 'secrets', title: t('config.secrets'), none: t('config.noSecrets'), items: this.project.secrets }];
@@ -494,7 +495,7 @@
         for (const k of Object.keys(d)) {
           const v = d[k], info = enforced.find((i) => i.key === k);
           if (e.action === 'project.limits' && k.includes('.')) out.push(L.limitLabel(k) + ': ' + L.auditChange(v, info && info.unit));
-          else if (v !== '' && v !== null && !(Array.isArray(v) && !v.length)) out.push((t.maybe('audit.fields.' + k) || k) + ': ' + (k === 'expires' ? L.date(v) : Array.isArray(v) ? v.join(', ') : v));
+          else if (v !== '' && v !== null && !(Array.isArray(v) && !v.length)) out.push((t.maybe('audit.fields.' + k) || k) + ': ' + (k === 'expires' ? L.date(v) : k === 'apps' ? t.maybe('audit.appsStatus.' + v) || v : Array.isArray(v) ? v.join(', ') : v));
         }
         return out;
       },
@@ -768,13 +769,13 @@
         let path, done;
         switch (d.kind) {
           case 'action': {
-            const op = d.op === 'cleanup' ? 'delete' : d.op;
+            const op = { cleanup: 'delete', restart: 'resume' }[d.op] || d.op;
             path = base + '/' + op;
             // Glue asks for the name or the id: typed by the person only where it cannot be undone
             if (op === 'delete' || op === 'suspend' || op === 'ban') body.confirm = d.typeName ? d.confirm.trim() : d.id;
             done = (res) => t('actions.' + d.op + (res.changed ? '.done' : '.noop'), {
               name: d.name, keys: tn('actions.keysCount', res.revoked_keys || 0), hosts: tn('actions.hostsCount', (res.released_hosts || []).length), sessions: tn('actions.sessionsCount', res.closed_sessions || 0),
-            });
+            }) + appsText(res.apps, op === 'suspend');
             break;
           }
           case 'plan':
@@ -802,7 +803,7 @@
         d.error = '';
         call('POST', path, body).then((res) => {
           this.closeDialog();
-          this.notice = { kind: 'ok', text: done(res) };
+          this.notice = { kind: L.appsLevel(res.apps, d.op === 'suspend'), text: done(res), items: ((res.apps && res.apps.items) || []).filter((i) => i.error) };
           this.load();
         }, (err) => {
           d.busy = false;
@@ -814,6 +815,12 @@
       },
     }),
   });
+
+  // what a suspension or a resume did to the apps, after the main sentence
+  function appsText(apps, suspending) {
+    const parts = L.appsParts(apps, suspending).map((p) => (p.n === undefined ? t('actions.apps.' + p.key, { error: p.error || t('errors.noDetail') }) : tn('actions.apps.' + p.key, p.n)));
+    return parts.length ? ' ' + t('actions.apps.all', { list: parts.join('; ') }) : '';
+  }
 
   // value of a row of the raise dialog: undefined = what the plan gives
   function rowValue(r) {

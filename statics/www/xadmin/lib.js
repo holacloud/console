@@ -190,7 +190,7 @@
       }
       if (limits.quotas_error) out.push({ level: 'warning', kind: 'unchecked', source: 'quotas', error: limits.quotas_error });
       for (const l of limits.leftovers || []) {
-        out.push({ level: l.state === 'suspended' ? 'info' : 'warning', kind: 'leftover', project: l.id, name: l.name || l.id, state: l.state, active: l.active, service: l.service });
+        out.push({ level: 'warning', kind: 'leftover', project: l.id, name: l.name || l.id, state: l.state, active: l.active, service: l.service });
       }
       // What the account uses as a whole is the same for all its projects on
       // a plan: one item for all of them (a raise is of one project only).
@@ -258,6 +258,25 @@
     return /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(host) ? loc.protocol + '//' + host + (loc.port ? ':' + loc.port : '') + '/' : '';
   }
 
-  return { LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, generous, sameValue, auditChange, planEffects, shortResource, ratio, uselessRaises, attention, parseHash, buildHash, safeURL, hostURL, date, day,
+  // The apps of a suspended or resumed project (AppsResult of Glue), as the
+  // texts actions.apps.* to show. Nothing to say without Run, or when an old
+  // Run had nothing to start.
+  function appsParts(apps, suspending) {
+    if (!apps) return [];
+    if (apps.status === 'unsupported') return suspending ? [{ key: 'unsupported' }] : [];
+    if (apps.status !== 'ok') return [{ key: 'error', error: apps.error }];
+    const parts = [
+      { key: suspending ? 'stopped' : 'started', n: suspending ? apps.stopped : apps.started },
+      { key: suspending ? 'stopping' : 'starting', n: apps.pending },
+      { key: suspending ? 'notStopped' : 'notStarted', n: apps.failed },
+    ].filter((p) => p.n > 0);
+    return parts.length ? parts : [{ key: suspending ? 'noneStopped' : 'noneStarted' }];
+  }
+  // kind of the notice: a warning when the apps are not as the action says
+  function appsLevel(apps, suspending) {
+    return appsParts(apps, suspending).some((p) => ['unsupported', 'error', 'notStopped', 'notStarted'].includes(p.key)) ? 'warning' : 'ok';
+  }
+
+  return { appsParts, appsLevel, LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, generous, sameValue, auditChange, planEffects, shortResource, ratio, uselessRaises, attention, parseHash, buildHash, safeURL, hostURL, date, day,
     number: (n) => num.format(n), percent: (n) => pct.format(n) };
 });
