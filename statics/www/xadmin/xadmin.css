@@ -74,6 +74,8 @@
 .xa-check { display: inline-flex; align-items: center; gap: var(--hola-space-1); font-size: var(--hola-text-xs); color: var(--hola-color-text-muted); }
 
 .xa-toast { position: sticky; top: 60px; z-index: 50; margin-bottom: var(--hola-space-4); box-shadow: var(--hola-shadow-md); background: var(--hola-color-surface); border-radius: var(--hola-radius-md); }
+.xa-toast__text { min-width: 0; overflow-wrap: anywhere; }
+.xa-toast__text p { margin: 0; }
 .xa-toast .hola-alert { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--hola-space-3); }
 
 @media (max-width: 720px) {

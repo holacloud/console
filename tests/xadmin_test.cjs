@@ -106,6 +106,29 @@ test('attention: what the account uses is said once', () => {
   assert.deepEqual(items.map((i) => i.projects.map((p) => p.id).join('+')), ['a+b', 'a', 'c', 'd']);
 });
 
+test('the apps of a suspended project', () => {
+  const keys = (apps, suspending) => L.appsParts(apps, suspending).map((p) => p.key + (p.n ? ':' + p.n : '')).join(' ');
+  const ok = (o) => Object.assign({ status: 'ok', stopped: 0, started: 0, pending: 0, failed: 0, untouched: 0 }, o);
+  assert.equal(keys(ok({ stopped: 2, untouched: 1 }), true), 'stopped:2');
+  assert.equal(keys(ok({ started: 1, pending: 1, failed: 1 }), false), 'started:1 starting:1 notStarted:1');
+  assert.equal(keys(ok({ untouched: 3 }), true), 'noneStopped');
+  assert.equal(keys(ok({ untouched: 3 }), false), 'noneStarted');
+  // an old Run: they go on when suspending, and there was nothing to start
+  assert.equal(keys({ status: 'unsupported' }, true), 'unsupported');
+  assert.equal(keys({ status: 'unsupported' }, false), '');
+  assert.equal(keys({ status: 'error', error: 'timeout' }, true), 'error');
+  assert.equal(keys(undefined, true), '');
+  // never a green notice over apps that are not as they should
+  assert.equal(L.appsLevel(ok({ stopped: 1 }), true), 'ok');
+  assert.equal(L.appsLevel(ok({ stopped: 1, failed: 1 }), true), 'warning');
+  assert.equal(L.appsLevel({ status: 'unsupported' }, true), 'warning');
+  assert.equal(L.appsLevel({ status: 'error' }, false), 'warning');
+  for (const suspending of [true, false]) for (const status of ['ok', 'unsupported', 'error']) for (const p of L.appsParts(ok({ status, stopped: 1, started: 1, pending: 1, failed: 1 }), suspending)) {
+    const key = 'actions.apps.' + p.key;
+    assert.notEqual(p.n ? texts.tn(key, p.n) : texts.t(key), key);
+  }
+});
+
 test('hash routes', () => {
   const h = L.buildHash('projects', { q: 'a&b=c', state: '', p: '2' });
   assert.equal(h, '#/projects?q=a%26b%3Dc&p=2');

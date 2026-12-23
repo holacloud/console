@@ -51,8 +51,11 @@
       </nav>
 
       <div v-if="notice" class="xa-toast">
-        <div :class="['hola-alert', notice.kind === 'error' ? 'hola-alert--danger' : 'hola-alert--success']" :role="notice.kind === 'error' ? 'alert' : 'status'">
-          <p>{{ notice.text }}</p>
+        <div :class="['hola-alert', { error: 'hola-alert--danger', warning: 'hola-alert--warning' }[notice.kind] || 'hola-alert--success']" :role="notice.kind === 'error' ? 'alert' : 'status'">
+          <div class="xa-toast__text">
+            <p>{{ notice.text }}</p>
+            <p v-for="i in notice.items || []" :key="i.repository" class="hola-small"><span class="hola-mono">{{ i.repository }}</span>: {{ i.error }}</p>
+          </div>
           <button class="hola-btn hola-btn--ghost hola-btn--sm" type="button" @click="notice = null">{{ t('common.close') }}</button>
         </div>
       </div>
@@ -256,7 +259,13 @@
             </div>
             <div v-if="project.suspended && project.suspension" class="hola-alert hola-alert--warning">
               <p><strong>{{ t('projects.suspendedTitle') }}</strong> {{ t('projects.suspendedEffects') }}</p>
+              <p v-if="runApps && runApps.suspended">{{ tn('projects.suspendedApps', runApps.suspended) }}</p>
+              <p v-if="runApps && runApps.active > 0"><strong>{{ tn('projects.suspendedActive', runApps.active) }}</strong></p>
               <p class="xa-pre">{{ t('common.by', { by: person(project.suspension.by), date: date(project.suspension.at) }) }} {{ t('common.reason') }}: {{ project.suspension.reason }}</p>
+            </div>
+            <div v-if="!project.deleted && !project.suspended && runApps && runApps.resume_failed" class="hola-alert hola-alert--warning">
+              <p>{{ tn('projects.resumeFailed', runApps.resume_failed) }}</p>
+              <p><button class="hola-btn hola-btn--sm" type="button" @click="openAction('restart')">{{ t('actions.restart.button') }}</button></p>
             </div>
             <div v-if="project.deleted" class="hola-alert hola-alert--danger"><p><strong>{{ t('projects.deletedTitle') }}</strong> {{ t('projects.deletedEffects') }}</p></div>
             <dl class="xa-dl">
