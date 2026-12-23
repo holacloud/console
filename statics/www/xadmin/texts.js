@@ -85,7 +85,7 @@
         done: 'Plan de «{name}» cambiado a {plan}.', noop: 'El plan de «{name}» ya era ese: no ha cambiado nada.',
       },
       raiseDialog: {
-        title: 'Ampliar límites de «{name}»', intro: 'El plan {plan} no cambia: estos valores se suman por encima, solo para este proyecto. Escribe solo los que quieras ampliar; vaciar uno ampliado lo devuelve al plan.',
+        title: 'Ampliar límites de «{name}»', intro: 'El plan {plan} no cambia: estos valores sustituyen a los suyos solo en este proyecto. Escribe solo los que quieras ampliar; vaciar uno ampliado lo devuelve al plan.',
         accountGroup: 'Para el total de la cuenta', accountHint: 'Se compara con la suma de todos los proyectos de la cuenta, pero la ampliación solo vale al crear o ampliar aplicaciones de este proyecto.',
         appGroup: 'Por aplicación', more: 'Más límites', gives: 'El plan da {plan}', nowRaised: 'ahora {value}', used: 'en uso {used}', noLimit: 'Sin límite',
         expiry: 'Caducidad', expiryHint: 'Vale para los límites que cambies ahora. Al caducar se vuelve al plan: lo que ya esté creado sigue funcionando, pero no puede crecer.',

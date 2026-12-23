@@ -100,7 +100,7 @@ test('attention: what the account uses is said once', () => {
   const account = { id: 'u', nick: 'U' };
   const limits = { error: '', data: { projects: [
     { id: 'a', name: 'A', account, limits: [row, app] }, { id: 'b', name: 'B', account, limits: [row] },
-    { id: 'c', name: 'C', account, limits: [Object.assign({}, row, { limit: 2 })] }, { id: 'd', name: 'D', account: { id: 'v' }, limits: [row] },
+    { id: 'c', name: 'C', account, limits: [Object.assign({}, row, { limit: 2, override: { value: 2 } })] }, { id: 'd', name: 'D', account: { id: 'v' }, limits: [row] },
   ] } };
   const items = L.attention({ health: none, limits, outliers: none, overview: none }, 0);
   assert.deepEqual(items.map((i) => i.projects.map((p) => p.id).join('+')), ['a+b', 'a', 'c', 'd']);

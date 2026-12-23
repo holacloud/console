@@ -192,16 +192,21 @@
       for (const l of limits.leftovers || []) {
         out.push({ level: l.state === 'suspended' ? 'info' : 'warning', kind: 'leftover', project: l.id, name: l.name || l.id, state: l.state, active: l.active, service: l.service });
       }
-      // What the account uses as a whole is the same for all its projects
-      // with the same limits: one item for all of them.
+      // What the account uses as a whole is the same for all its projects on
+      // a plan: one item for all of them (a raise is of one project only).
       const groups = new Map();
       const add = (level, kind, p, rows, shared) => {
         if (!rows.length) return;
-        const value = (r) => (r.quota === undefined ? r.limit : r.quota);
-        const key = !shared || !p.account || !p.account.id ? kind + '/' + p.id : [kind, p.account.id].concat(rows.map((r) => r.key + '=' + value(r))).join('|');
+        const alone = !shared || !p.account || !p.account.id || rows.some((r) => r.override);
+        const key = [kind, level].concat(alone ? ['', p.id, shared] : [p.account.id, p.plan && p.plan.id]).join('|');
+        const project = { id: p.id, name: p.name || p.id };
         const item = groups.get(key);
-        if (item) { item.projects.push({ id: p.id, name: p.name || p.id }); return; }
-        const fresh = { level, kind, rows, account: p.account, projects: [{ id: p.id, name: p.name || p.id }], project: p.id, name: p.name || p.id };
+        if (item) {
+          item.projects.push(project);
+          item.rows = item.rows.concat(rows.filter((r) => !item.rows.some((x) => x.key === r.key)));
+          return;
+        }
+        const fresh = { level, kind, rows, account: p.account, projects: [project], project: p.id, name: project.name };
         groups.set(key, fresh);
         out.push(fresh);
       };

@@ -148,20 +148,6 @@
           </section>
           </div>
           <div class="xa-col">
-          <section aria-labelledby="ov-top">
-            <h2 id="ov-top" class="xa-head">{{ t('overview.top') }}<span class="hola-spacer"></span><a class="hola-small" href="#/usage">{{ t('nav.usage') }}</a></h2>
-            <xa-load :of="s.outliers" @retry="loadOverview"></xa-load>
-            <div v-if="s.outliers.data" class="hola-card">
-              <div v-for="x in s.outliers.data.top" :key="x.service + x.meter" class="xa-row">
-                <div class="xa-row__main">
-                  <p><span class="hola-muted">{{ service(x.service) }}, {{ meter(x.meter) }}:</span> <a :href="hash('usage/project/' + enc(x.project.id))">{{ x.project.name || x.project.id }}</a></p>
-                  <p>{{ usageText(x.value, x.unit) }} <span class="hola-muted">({{ t('overview.share', { share: percent(x.share) }) }})</span></p>
-                </div>
-              </div>
-              <div v-if="!s.outliers.data.top.length" class="xa-row hola-muted">{{ t('overview.noTop') }}</div>
-            </div>
-            <p v-if="s.outliers.data" class="hola-hint">{{ t('overview.topHint') }}</p>
-          </section>
           <section aria-labelledby="ov-actions">
             <h2 id="ov-actions" class="xa-head">{{ t('overview.actions') }}<span class="hola-spacer"></span><a class="hola-small" href="#/audit">{{ t('nav.audit') }}</a></h2>
             <div v-if="s.overview.data" class="hola-card">
@@ -175,6 +161,20 @@
               </div>
               <div v-if="!s.overview.data.actions.length" class="xa-row hola-muted">{{ t('overview.noActions') }}</div>
             </div>
+          </section>
+          <section aria-labelledby="ov-top">
+            <h2 id="ov-top" class="xa-head">{{ t('overview.top') }}<span class="hola-spacer"></span><a class="hola-small" href="#/usage">{{ t('nav.usage') }}</a></h2>
+            <xa-load :of="s.outliers" @retry="loadOverview"></xa-load>
+            <div v-if="s.outliers.data" class="hola-card">
+              <div v-for="x in s.outliers.data.top" :key="x.service + x.meter" class="xa-row">
+                <div class="xa-row__main">
+                  <p><span class="hola-muted">{{ service(x.service) }}, {{ meter(x.meter) }}:</span> <a :href="hash('usage/project/' + enc(x.project.id))">{{ x.project.name || x.project.id }}</a></p>
+                  <p>{{ usageText(x.value, x.unit) }} <span class="hola-muted">({{ t('overview.share', { share: percent(x.share) }) }})</span></p>
+                </div>
+              </div>
+              <div v-if="!s.outliers.data.top.length" class="xa-row hola-muted">{{ t('overview.noTop') }}</div>
+            </div>
+            <p v-if="s.outliers.data" class="hola-hint">{{ t('overview.topHint') }}</p>
           </section>
           </div>
         </div>
