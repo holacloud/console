@@ -41,6 +41,10 @@
     return err.status === 403 && err.code === 'admin_required' ? 'forbidden' : '';
   }
 
+  // services by project id of the platform and by name in the contracts
+  const SERVICES = { lambda: 'Lambdas', lambdas: 'Lambdas', instantlogs: 'Logs', queues: 'Colas', kv: 'KV', kvnode: 'KV', console: 'Consola', config: 'Config', scheduler: 'Scheduler' };
+  const service = (id) => SERVICES[id] || HcUsage.service(id);
+
   const slot = () => ({ data: null, error: '', missing: false, loading: false, seq: 0 });
   const SECTIONS = [
     { id: 'overview', href: '#/' }, { id: 'projects', href: '#/projects' }, { id: 'users', href: '#/users' },
@@ -78,7 +82,7 @@
     limitLabel: L.limitLabel, limitText: L.limitText,
     hash: L.buildHash,
     bytes: HcUsage.bytes,
-    service: HcUsage.service, meter: HcUsage.label, usageText: HcUsage.format,
+    service, meter: HcUsage.label, usageText: HcUsage.format,
     person(o) { return (o && (o.nick || o.id)) || '—'; },
     go(event, href) { // click on a row, unless it was on a link or a selection
       if (event.target.closest('a, button') || String(getSelection())) return;
@@ -154,9 +158,13 @@
             .map((g) => Object.assign(g, { rows: this.rows.filter((r) => r.scope === g.id) })).filter((g) => g.rows.length);
         },
       },
-      methods: Object.assign({ ratio: L.ratio }, common),
+      methods: Object.assign({
+        ratio: L.ratio, shortResource: L.shortResource,
+        // raised and with effect: the plan may give more by now
+        raised(r) { return !!r.override && !r.override.expired && L.isAbove(r.plan, r.override.value); },
+      }, common),
       template: `
-        <div class="hola-table-wrap"><table class="hola-table hola-table--compact xa-limits">
+        <div class="hola-table-wrap"><table class="hola-table hola-table--compact xa-blocks">
           <thead><tr><th scope="col">{{ t('plan.limit') }}</th><th scope="col">{{ t('plan.used') }}</th><th scope="col">{{ t('plan.inForce') }}</th><th v-if="editable" scope="col"></th></tr></thead>
           <tbody><template v-for="g in groups" :key="g.id">
             <tr class="xa-group"><td :colspan="editable ? 4 : 3">{{ g.title }}</td></tr>
@@ -168,17 +176,18 @@
                   <span v-if="r.level && r.level !== 'ok'" :class="['hola-badge', r.level === 'over' ? 'hola-badge--danger' : 'hola-badge--warning']">{{ t('plan.level.' + r.level) }}</span>
                   <div v-if="ratio(r.used, r.limit) !== null" :class="['xa-bar', 'xa-bar--' + r.level]" aria-hidden="true"><i :style="{ width: ratio(r.used, r.limit) * 100 + '%' }"></i></div>
                   <div v-if="r.own !== undefined && r.own !== null && r.own !== r.used" class="hola-small hola-muted">{{ t('plan.own', { n: limitText(r.own, r.unit) }) }}</div>
-                  <div v-if="r.resource && r.used" class="hola-small hola-muted">{{ r.resource }}</div>
+                  <div v-if="r.resource && r.used" class="hola-small hola-muted" :title="r.resource">{{ shortResource(r.resource) }}</div>
                 </template></td>
               <td :data-label="t('plan.inForce')">{{ limitText(r.limit, r.unit) }}
-                <template v-if="r.override && !r.override.expired">
+                <template v-if="raised(r)">
                   <span class="hola-badge hola-badge--info">{{ t('plan.raised') }}</span>
                   <div class="hola-small hola-muted">{{ t('plan.planGives', { plan: limitText(r.plan, r.unit) }) }}. {{ r.override.expires ? t('overview.expires', { date: day(r.override.expires) }) : t('overview.never') }}.</div>
                   <div class="hola-small hola-muted">{{ person(r.override.by) }}, {{ day(r.override.at) }}: {{ r.override.reason }}</div>
                 </template>
+                <div v-else-if="r.override && !r.override.expired" class="hola-small hola-muted">{{ t('plan.noEffect', { value: limitText(r.override.value, r.unit) }) }}</div>
                 <div v-else-if="r.override" class="hola-small hola-muted">{{ t('plan.expired', { date: day(r.override.expires) }) }}</div></td>
               <td v-if="editable" class="is-actions xa-nowrap">
-                <button v-if="r.plan !== null" class="hola-btn hola-btn--ghost hola-btn--sm" type="button" :aria-label="(r.override && !r.override.expired ? t('plan.edit') : t('plan.raiseOne')) + ': ' + limitLabel(r.key)" @click="$emit('raise', r.key)">{{ r.override && !r.override.expired ? t('plan.edit') : t('plan.raiseOne') }}</button>
+                <button v-if="r.plan !== null" class="hola-btn hola-btn--ghost hola-btn--sm" type="button" :aria-label="(raised(r) ? t('plan.edit') : t('plan.raiseOne')) + ': ' + limitLabel(r.key)" @click="$emit('raise', r.key)">{{ raised(r) ? t('plan.edit') : t('plan.raiseOne') }}</button>
                 <button v-if="r.override && !r.override.expired" class="hola-btn hola-btn--ghost hola-btn--sm" type="button" :aria-label="t('plan.reset') + ': ' + limitLabel(r.key)" @click="$emit('reset', r)">{{ t('plan.reset') }}</button></td>
             </tr></template>
           </tbody></table></div>`,
@@ -186,7 +195,7 @@
     'quotas-table': {
       props: { rows: Array, account: Boolean },
       methods: Object.assign({
-        label(key) { const [s, m] = key.split('/'); return HcUsage.service(s) + ', ' + HcUsage.label(m); },
+        label(key) { const [s, m] = key.split('/'); return service(s) + ', ' + HcUsage.label(m); },
         quota(r, v) {
           if (v === null || v === undefined) return L.limitText(null);
           const unit = r.unit || quotaUnit(r.key);
@@ -197,7 +206,7 @@
       template: `
         <details class="xa-details"><summary>{{ t('plan.quotas') }}</summary>
           <p class="hola-hint">{{ t('plan.quotasHint') }}</p>
-          <div class="hola-table-wrap"><table class="hola-table hola-table--compact xa-limits">
+          <div class="hola-table-wrap"><table class="hola-table hola-table--compact xa-blocks">
             <thead><tr><th scope="col">{{ t('plan.quota') }}</th><th scope="col">{{ t('plan.quotaUsed') }}</th><th scope="col" v-if="!account">{{ t('plan.quotaOwn') }}</th><th scope="col">{{ t('plan.limit') }}</th></tr></thead>
             <tbody><tr v-for="r in rows" :key="r.key">
               <td><strong>{{ label(r.key) }}</strong></td>
@@ -261,7 +270,8 @@
         return L.attention({ health, limits, outliers, overview }, Date.now()).map(attentionRow);
       },
       attentionShown() { return this.attentionAll ? this.attention : this.attention.slice(0, this.ATTENTION); },
-      raisedShown() { const r = this.s.overview.data.raised; return this.raisedAll ? r : r.slice(0, this.ATTENTION); },
+      raisedLimits() { return this.s.overview.data.raised.filter((r) => L.isAbove(r.plan, r.value)); },
+      raisedShown() { const r = this.raisedLimits; return this.raisedAll ? r : r.slice(0, this.ATTENTION); },
 
       // --- plan and limits of the project or the account in the page
       projectLimits() {
@@ -272,7 +282,7 @@
       hasOver() { return this.projectLimits.limits.some((r) => r.level === 'over'); },
       limitSourceErrors() {
         return ((this.s.limits.data && this.s.limits.data.sources) || []).filter((x) => x.status !== 'ok')
-          .map((x) => t('plan.noConsumption', { detail: HcUsage.service(x.service) + ': ' + (x.status === 'unsupported' ? t('resources.unsupported') : x.error || x.status) }));
+          .map((x) => t('plan.noConsumption', { detail: service(x.service) + ': ' + (x.status === 'unsupported' ? t('resources.unsupported') : x.error || x.status) }));
       },
       assignment() {
         const d = this.route.name === 'project' ? this.s.projectPlan.data : this.s.userPlan.data;
@@ -295,9 +305,13 @@
           const limit = p.limits[i.key] === undefined ? null : p.limits[i.key];
           const used = r ? r.used : d ? 0 : null;
           const ratio = L.ratio(used, limit);
-          const level = ratio === null ? '' : used > limit ? 'over' : ratio === 1 && used ? 'full' : ratio >= 0.8 ? 'near' : 'ok';
+          const level = ratio === null || this.allOwnPlan ? '' : used > limit ? 'over' : ratio === 1 && used ? 'full' : ratio >= 0.8 ? 'near' : 'ok';
           return { key: i.key, scope: i.scope, unit: i.unit, plan: limit, limit, used, level };
         });
+      },
+      allOwnPlan() {
+        const live = this.s.userPlan.data.projects.filter((p) => !p.deleted);
+        return live.length > 0 && live.every((p) => p.source === 'project');
       },
       accountQuotas() {
         const p = (this.accountLimits || []).find((x) => x.source !== 'project' && x.quotas);
@@ -327,7 +341,7 @@
         const text = (v) => (v === undefined ? '—' : typeof v === 'boolean' ? t(v ? 'common.yes' : 'common.no') : typeof v === 'string' ? v : Array.isArray(v) ? v.join(', ') || '—' : L.limitText(v, 'count'));
         return [
           { title: t('plans.enforced'), rows: enforced.map((i) => ({ key: i.key, label: L.limitLabel(i.key), values: c.plans.map((p) => L.limitText(p.limits[i.key], i.unit)) })) },
-          { title: t('plans.quotas'), rows: keys('quotas').map((k) => ({ key: k, label: HcUsage.service(k.split('/')[0]) + ', ' + HcUsage.label(k.split('/')[1]),
+          { title: t('plans.quotas'), rows: keys('quotas').map((k) => ({ key: k, label: service(k.split('/')[0]) + ', ' + HcUsage.label(k.split('/')[1]),
             values: c.plans.map((p) => { const v = p.quotas[k], u = quotaUnit(k); return typeof v !== 'number' ? L.limitText(null) : u === 'bytes' ? L.limitBytes(v) : HcUsage.format(v, u); }) })) },
           { title: t('plans.others'), rows: keys('limits').filter((k) => !known.has(k)).map((k) => ({ key: k, label: k, values: c.plans.map((p) => text(p.limits[k])) })) },
         ].filter((g) => g.rows.length);
@@ -416,7 +430,8 @@
           after[r.key] = L.generous(r.plan, v);
           out.lines.push(L.limitLabel(r.key) + ': ' + (same ? '' : L.limitText(r.limit, r.unit) + ' → ') + L.limitText(after[r.key], r.unit) + ', ' + until);
         }
-        for (const u of L.uselessRaises(after)) {
+        const used = Object.fromEntries(this.projectLimits.limits.map((r) => [r.key, r.used]));
+        for (const u of L.uselessRaises(after, used)) {
           if (u.app in out.limits) out.warnings.push(t('plan.raiseDialog.useless', { app: L.limitLabel(u.app), total: L.limitLabel(u.total), value: L.limitText(after[u.total], u.total.endsWith('_mib') ? 'MiB' : 'millicores') }));
         }
         return out;
@@ -456,7 +471,7 @@
         return [r.headers_in.length && t('routers.in') + ': ' + r.headers_in.join(', '), r.headers_out.length && t('routers.out') + ': ' + r.headers_out.join(', ')].filter(Boolean).join(' · ') || '—';
       },
       totals(x) {
-        const parts = Object.keys(x.totals || {}).map((k) => (k === 'bytes' ? HcUsage.bytes(x.totals[k]) : L.number(x.totals[k]) + ' ' + k));
+        const parts = Object.keys(x.totals || {}).filter((k) => x.totals[k]).map((k) => (k === 'bytes' ? HcUsage.bytes(x.totals[k]) : L.number(x.totals[k]) + ' ' + k));
         return parts.length ? parts.join(' · ') : t('resources.empty');
       },
       usageLabel(m) { return HcUsage.label(m === 'storage' ? 'storage_bytes' : m); },
@@ -524,7 +539,7 @@
         const r = this.route;
         clearTimeout(this.timer);
         this.title(r.name === 'search' ? t('nav.search') : t('nav.' + this.section));
-        if (r.name === 'search') this.searchText = r.q.q || '';
+        this.searchText = r.name === 'search' ? r.q.q || '' : '';
         switch (r.name) {
           case 'overview': this.loadOverview(); break;
           case 'plans':
@@ -711,7 +726,7 @@
         const limits = this.projectLimits;
         const rows = limits.limits.filter((r) => r.plan !== null && r.plan !== undefined).map((r) => {
           const info = enforced.find((i) => i.key === r.key) || {};
-          const o = r.override && !r.override.expired ? r.override : null;
+          const o = r.override && !r.override.expired && L.isAbove(r.plan, r.override.value) ? r.override : null;
           const initial = o ? o.value : undefined;
           const u = L.inputUnit(r.key, r.unit);
           return {
@@ -822,23 +837,33 @@
     const project = a.project && L.buildHash('projects/' + enc(a.project));
     const row = { level: a.level, badge: { danger: 'hola-badge--danger', warning: 'hola-badge--warning' }[a.level] || 'hola-badge--info', name: a.name || '', nameHref: a.name ? project : '', tag: '', lines: [], href: '', link: '' };
     const link = (href, key) => { row.href = href; row.link = t('attention.' + key); };
-    const rows = (list) => list.map((r) => t('attention.rowText', { label: L.limitLabel(r.key) + (r.resource ? ' (' + r.resource + ')' : ''), used: L.limitText(r.used, r.unit), limit: L.limitText(r.limit, r.unit) }));
+    const rows = (list) => list.map((r) => t('attention.rowText', { label: L.limitLabel(r.key) + (r.resource ? ' (' + L.shortResource(r.resource) + ')' : ''), used: L.limitText(r.used, r.unit), limit: L.limitText(r.limit, r.unit) }));
+    // several projects of an account: the item is about the account
+    const shared = (path, key) => {
+      if (a.projects.length < 2) return;
+      row.name = common.person(a.account);
+      row.nameHref = L.buildHash('users/' + enc(a.account.id));
+      row.tag = t('attention.account') + ' · ' + row.tag;
+      row.lines.push(t('attention.projects', { list: a.projects.map((p) => p.name).join(', ') }));
+      link(L.buildHash(path + enc(a.account.id)), key);
+    };
     switch (a.kind) {
       case 'unchecked': row.lines = [t('attention.unchecked', { source: t.maybe('attention.sources.' + a.source) || a.source, error: a.error })]; break;
-      case 'source': row.lines = [t('attention.source', { service: HcUsage.service(a.service), detail: a.detail === 'unsupported' ? t('resources.unsupported') : a.detail })]; break;
+      case 'source': row.lines = [t('attention.source', { service: service(a.service), detail: a.detail === 'unsupported' ? t('resources.unsupported') : a.detail })]; break;
       case 'glue': row.lines = [t('attention.glue', { check: a.check, detail: a.detail || t('errors.noDetail') })]; break;
-      case 'service': row.lines = [t('attention.service', { service: HcUsage.service(a.service), detail: a.detail })]; if (project) link(project, 'open'); break;
-      case 'leftover': row.lines = [t('attention.leftover.' + a.state, { n: tn('attention.apps', a.active), service: HcUsage.service(a.service) })]; if (a.state === 'unknown') row.nameHref = ''; break;
-      case 'over': case 'near': row.tag = t('attention.' + a.kind); row.lines = rows(a.rows); link(project, 'adjust'); break;
+      case 'service': row.lines = [t('attention.service', { service: service(a.service), detail: a.detail })]; if (project) link(project, 'open'); break;
+      case 'leftover': row.lines = [t('attention.leftover.' + a.state, { n: tn('attention.apps', a.active), service: service(a.service) })]; if (a.state === 'unknown') row.nameHref = ''; break;
+      case 'over': case 'near': row.tag = t('attention.' + a.kind); row.lines = rows(a.rows); link(project, 'adjust'); shared('users/', 'adjust'); break;
       case 'quota':
         row.tag = t('attention.quota');
-        row.lines = a.quotas.map((q) => { const [s, m] = q.key.split('/'); return t('attention.rowText', { label: HcUsage.service(s) + ', ' + HcUsage.label(m), used: HcUsage.format(q.used, q.unit), limit: q.unit === 'bytes' ? L.limitBytes(q.quota) : HcUsage.format(q.quota, q.unit) }); });
+        row.lines = a.rows.map((q) => { const [s, m] = q.key.split('/'); return t('attention.rowText', { label: service(s) + ', ' + HcUsage.label(m), used: HcUsage.format(q.used, q.unit), limit: q.unit === 'bytes' ? L.limitBytes(q.quota) : HcUsage.format(q.quota, q.unit) }); });
         link(L.buildHash('usage/project/' + enc(a.project)), 'usage');
+        shared('usage/user/', 'usage');
         break;
       case 'spike': {
         const s = a.spike;
         row.tag = a.system ? t('common.system') : '';
-        row.lines = [t('attention.' + (s.average ? 'spike' : 'spikeNew'), { meter: HcUsage.service(s.service) + ', ' + HcUsage.label(s.meter), value: HcUsage.format(s.value, s.unit), day: L.day(s.day), average: HcUsage.format(s.average, s.unit) })];
+        row.lines = [t('attention.' + (s.average ? 'spike' : 'spikeNew'), { meter: service(s.service) + ', ' + HcUsage.label(s.meter), value: HcUsage.format(s.value, s.unit), day: L.day(s.day), average: HcUsage.format(s.average, s.unit) })];
         link(L.buildHash('usage/project/' + enc(a.project)), 'usage');
         break;
       }

@@ -32,7 +32,7 @@ test('what a person types', () => {
   assert.equal(L.parseInput('20', 'run.max_image_bytes_per_container', 'bytes'), 20e9);
   assert.equal(L.parseInput('2', 'run.max_config_file_bytes', 'bytes'), 2097152);
   for (const bad of ['', '0', '-1', '1e3', 'dos', '1,2,3', null]) assert.ok(Number.isNaN(L.parseInput(bad, 'run.max_containers', 'count')), String(bad));
-  assert.equal(L.toInput(2250, cpu, 'millicores'), '2.25');
+  assert.equal(L.toInput(2250, cpu, 'millicores'), '2,25');
 });
 
 test('the more generous of plan and override', () => {
@@ -67,6 +67,13 @@ test('raising an app over the total of the account is useless', () => {
   assert.deepEqual(L.uselessRaises({ 'run.max_cpu_millicores_per_container': 4000, 'run.max_total_cpu_millicores': null }), []);
 });
 
+test('more apps are useless without CPU or memory left', () => {
+  const values = { 'run.max_containers': 5, 'run.max_total_cpu_millicores': 250, 'run.max_cpu_millicores_per_container': 250, 'run.max_total_memory_mib': 512, 'run.max_memory_mib_per_container': 256 };
+  const used = { 'run.max_total_cpu_millicores': 250, 'run.max_total_memory_mib': 256 };
+  assert.deepEqual(L.uselessRaises(values, used), [{ app: 'run.max_containers', total: 'run.max_total_cpu_millicores' }]);
+  assert.deepEqual(L.uselessRaises(values, { 'run.max_total_cpu_millicores': null }), []);
+});
+
 test('changes of the audit log in words', () => {
   assert.equal(L.auditChange('1000 -> unlimited', 'millicores'), '1 núcleo → Sin límite');
   assert.equal(L.auditChange('off -> off daily', 'list'), 'sin copias → sin copias, diaria');
@@ -84,6 +91,19 @@ test('attention: a source that failed is never silence', () => {
   ] }, error: '' };
   const items = L.attention({ health: down, limits, outliers: none, overview: none }, 0);
   assert.deepEqual(items.map((a) => a.kind + (a.project || '')), ['service', 'overb', 'neara']); // most serious first
+});
+
+test('attention: what the account uses is said once', () => {
+  const none = { data: null, error: '' };
+  const row = { key: 'run.max_containers', scope: 'account', level: 'over', used: 4, limit: 1 };
+  const app = { key: 'run.max_memory_mib_per_container', scope: 'app', level: 'over', used: 512, limit: 256 };
+  const account = { id: 'u', nick: 'U' };
+  const limits = { error: '', data: { projects: [
+    { id: 'a', name: 'A', account, limits: [row, app] }, { id: 'b', name: 'B', account, limits: [row] },
+    { id: 'c', name: 'C', account, limits: [Object.assign({}, row, { limit: 2 })] }, { id: 'd', name: 'D', account: { id: 'v' }, limits: [row] },
+  ] } };
+  const items = L.attention({ health: none, limits, outliers: none, overview: none }, 0);
+  assert.deepEqual(items.map((i) => i.projects.map((p) => p.id).join('+')), ['a+b', 'a', 'c', 'd']);
 });
 
 test('hash routes', () => {

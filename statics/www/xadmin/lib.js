@@ -85,7 +85,7 @@
   }
   function toInput(value, key, unit) {
     if (value === null || value === undefined) return '';
-    return String(Math.round((value / inputUnit(key, unit).factor) * 1000) / 1000);
+    return String(Math.round((value / inputUnit(key, unit).factor) * 1000) / 1000).replace('.', ',');
   }
 
   // is `value` more generous than the plan? (as plans.Raise in glue2)
@@ -134,6 +134,9 @@
     return out;
   }
 
+  // "<project id>/app" of run -> "app"
+  function shortResource(name) { return String(name || '').replace(/^project-[0-9a-f-]{36}\//, ''); }
+
   // used / limit, 0-1 (null: not comparable)
   function ratio(used, limit) {
     if (typeof used !== 'number' || typeof limit !== 'number') return null;
@@ -141,13 +144,17 @@
     return Math.min(1, used / limit);
   }
 
-  // Raising the size of one app is useless if the total of the account does
-  // not allow it. values: key -> limit in force after the change.
-  function uselessRaises(values) {
+  // Raises that would change nothing because another limit still blocks:
+  // an app bigger than the total of the account, or more apps with no CPU or
+  // memory left for them. values: key -> limit in force after the change;
+  // used: key -> consumption (null: unknown).
+  function uselessRaises(values, used) {
     const out = [];
     for (const [app, total] of [['run.max_cpu_millicores_per_container', 'run.max_total_cpu_millicores'], ['run.max_memory_mib_per_container', 'run.max_total_memory_mib']]) {
       const a = values[app], t = values[total];
-      if (typeof t === 'number' && (a === null || a === undefined || a > t)) out.push({ app, total });
+      if (typeof t !== 'number') continue;
+      if (a === null || a === undefined || a > t) out.push({ app, total });
+      if (used && typeof used[total] === 'number' && used[total] >= t) out.push({ app: 'run.max_containers', total });
     }
     return out;
   }
@@ -185,15 +192,28 @@
       for (const l of limits.leftovers || []) {
         out.push({ level: l.state === 'suspended' ? 'info' : 'warning', kind: 'leftover', project: l.id, name: l.name || l.id, state: l.state, active: l.active, service: l.service });
       }
+      // What the account uses as a whole is the same for all its projects
+      // with the same limits: one item for all of them.
+      const groups = new Map();
+      const add = (level, kind, p, rows, shared) => {
+        if (!rows.length) return;
+        const value = (r) => (r.quota === undefined ? r.limit : r.quota);
+        const key = !shared || !p.account || !p.account.id ? kind + '/' + p.id : [kind, p.account.id].concat(rows.map((r) => r.key + '=' + value(r))).join('|');
+        const item = groups.get(key);
+        if (item) { item.projects.push({ id: p.id, name: p.name || p.id }); return; }
+        const fresh = { level, kind, rows, account: p.account, projects: [{ id: p.id, name: p.name || p.id }], project: p.id, name: p.name || p.id };
+        groups.set(key, fresh);
+        out.push(fresh);
+      };
       for (const p of limits.projects || []) {
-        const over = p.limits.filter((l) => l.level === 'over');
-        const near = p.limits.filter((l) => l.level === 'near');
-        const full = p.limits.filter((l) => l.level === 'full');
-        const base = { project: p.id, name: p.name || p.id, account: p.account, plan: p.plan };
-        if (over.length) out.push(Object.assign({ level: 'warning', kind: 'over', rows: over }, base));
-        if (near.length + full.length) out.push(Object.assign({ level: 'info', kind: 'near', rows: full.concat(near) }, base));
+        for (const shared of [true, false]) {
+          const mine = p.limits.filter((l) => (l.scope === 'account') === shared);
+          const of = (level) => mine.filter((l) => l.level === level);
+          add('warning', 'over', p, of('over'), shared);
+          add('info', 'near', p, of('full').concat(of('near')), shared);
+        }
         const quotas = p.quotas || [];
-        if (quotas.length) out.push(Object.assign({ level: quotas.some((q) => q.level === 'over') ? 'warning' : 'info', kind: 'quota', quotas }, base));
+        add(quotas.some((q) => q.level === 'over') ? 'warning' : 'info', 'quota', p, quotas, true);
       }
     }
     if (src.outliers.data) {
@@ -204,7 +224,7 @@
     if (src.overview.data) {
       for (const w of src.overview.data.warnings || []) out.push({ level: 'warning', kind: 'unchecked', source: w, error: '' });
       for (const r of src.overview.data.raised || []) {
-        if (r.expires && new Date(r.expires) - now < 7 * DAY) out.push({ level: 'info', kind: 'expiring', project: r.project, name: r.name || r.project, raised: r });
+        if (r.expires && isAbove(r.plan, r.value) && new Date(r.expires) - now < 7 * DAY) out.push({ level: 'info', kind: 'expiring', project: r.project, name: r.name || r.project, raised: r });
       }
     }
     return out.map((v, i) => [v, i]).sort((a, b) => ORDER[a[0].level] - ORDER[b[0].level] || a[1] - b[1]).map((x) => x[0]);
@@ -233,6 +253,6 @@
     return /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(host) ? loc.protocol + '//' + host + (loc.port ? ':' + loc.port : '') + '/' : '';
   }
 
-  return { LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, generous, sameValue, auditChange, planEffects, ratio, uselessRaises, attention, parseHash, buildHash, safeURL, hostURL, date, day,
+  return { LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, generous, sameValue, auditChange, planEffects, shortResource, ratio, uselessRaises, attention, parseHash, buildHash, safeURL, hostURL, date, day,
     number: (n) => num.format(n), percent: (n) => pct.format(n) };
 });

@@ -95,42 +95,7 @@
         </section>
 
         <div class="xa-cols">
-          <section aria-labelledby="ov-services">
-            <h2 id="ov-services" class="xa-head">{{ t('overview.services') }}</h2>
-            <xa-load :of="s.health" @retry="loadOverview"></xa-load>
-            <div v-if="s.health.data" class="hola-card">
-              <div class="xa-row" v-if="s.health.data.glue">
-                <div class="xa-row__main"><strong>Glue</strong>
-                  <span class="hola-muted hola-small"> {{ s.health.data.glue.version }}</span></div>
-                <span :class="['hola-badge', s.health.data.glue.ready ? 'hola-badge--success' : 'hola-badge--danger']">{{ s.health.data.glue.ready ? t('overview.ready') : t('overview.notReady') }}</span>
-              </div>
-              <div v-for="x in s.health.data.services" :key="x.id" class="xa-row">
-                <div class="xa-row__main">
-                  <a v-if="x.project" :href="hash('projects/' + enc(x.project))"><strong>{{ service(x.id) }}</strong></a><strong v-else>{{ service(x.id) }}</strong>
-                  <span class="hola-muted hola-small"> {{ x.host }}<template v-if="x.version"> · {{ x.version }}</template></span>
-                </div>
-                <span v-if="x.status === 'up'" class="hola-muted hola-small xa-row__side">{{ t('overview.ms', { n: number(x.latency_ms) }) }}</span>
-                <span :class="['hola-badge', x.status === 'up' ? 'hola-badge--success' : 'hola-badge--danger']">{{ t('overview.' + x.status, { status: x.http_status || '' }) }}</span>
-              </div>
-            </div>
-            <p v-if="s.health.data" class="hola-hint">{{ t('overview.servicesHint') }}</p>
-          </section>
-
-          <section aria-labelledby="ov-actions">
-            <h2 id="ov-actions" class="xa-head">{{ t('overview.actions') }}<span class="hola-spacer"></span><a class="hola-small" href="#/audit">{{ t('nav.audit') }}</a></h2>
-            <div v-if="s.overview.data" class="hola-card">
-              <div v-for="e in s.overview.data.actions" :key="e.id" class="xa-row">
-                <div class="xa-row__main">
-                  <p><strong>{{ auditAction(e.action) }}</strong> · <a v-if="targetHref(e)" :href="targetHref(e)">{{ e.target_name || e.target }}</a>
-                    <span v-if="e.result !== 'ok'" :class="['hola-badge', resultBadge(e.result)]">{{ t('audit.results.' + e.result) }}</span></p>
-                  <p v-for="d in auditDetails(e)" :key="d" class="hola-muted">{{ d }}</p>
-                  <p class="hola-muted">{{ e.actor_nick || e.actor }}, {{ date(e.time) }}<template v-if="e.reason"> · {{ e.reason }}</template></p>
-                </div>
-              </div>
-              <div v-if="!s.overview.data.actions.length" class="xa-row hola-muted">{{ t('overview.noActions') }}</div>
-            </div>
-          </section>
-
+          <div class="xa-col">
           <section aria-labelledby="ov-raised">
             <h2 id="ov-raised" class="xa-head">{{ t('overview.raised') }}</h2>
             <div v-if="s.overview.data" class="hola-card">
@@ -141,11 +106,10 @@
                   <p class="hola-muted">{{ r.expires ? t('overview.expires', { date: day(r.expires) }) : t('overview.never') }} · {{ r.reason }}</p>
                 </div>
               </div>
-              <div v-if="s.overview.data.raised.length > ATTENTION" class="xa-row"><button class="hola-btn hola-btn--sm" type="button" @click="raisedAll = !raisedAll">{{ raisedAll ? t('common.seeLess') : t('common.seeAll', { n: s.overview.data.raised.length }) }}</button></div>
-              <div v-if="!s.overview.data.raised.length" class="xa-row hola-muted">{{ t('overview.noRaised') }}</div>
+              <div v-if="raisedLimits.length > ATTENTION" class="xa-row"><button class="hola-btn hola-btn--sm" type="button" @click="raisedAll = !raisedAll">{{ raisedAll ? t('common.seeLess') : t('common.seeAll', { n: raisedLimits.length }) }}</button></div>
+              <div v-if="!raisedLimits.length" class="xa-row hola-muted">{{ t('overview.noRaised') }}</div>
             </div>
           </section>
-
           <section aria-labelledby="ov-restricted">
             <h2 id="ov-restricted" class="xa-head">{{ t('overview.restricted') }}</h2>
             <div v-if="s.overview.data" class="hola-card">
@@ -162,7 +126,28 @@
               <div v-if="!s.overview.data.suspended.length && !s.overview.data.banned.length" class="xa-row hola-muted">{{ t('overview.noRestricted') }}</div>
             </div>
           </section>
-
+          <section aria-labelledby="ov-services">
+            <h2 id="ov-services" class="xa-head">{{ t('overview.services') }}</h2>
+            <xa-load :of="s.health" @retry="loadOverview"></xa-load>
+            <div v-if="s.health.data" class="hola-card">
+              <div class="xa-row" v-if="s.health.data.glue">
+                <div class="xa-row__main"><strong>Glue</strong>
+                  <span class="hola-muted hola-small xa-aside">{{ s.health.data.glue.version }}</span></div>
+                <span :class="['hola-badge', s.health.data.glue.ready ? 'hola-badge--success' : 'hola-badge--danger']">{{ s.health.data.glue.ready ? t('overview.ready') : t('overview.notReady') }}</span>
+              </div>
+              <div v-for="x in s.health.data.services" :key="x.id" class="xa-row">
+                <div class="xa-row__main">
+                  <a v-if="x.project" :href="hash('projects/' + enc(x.project))"><strong>{{ service(x.id) }}</strong></a><strong v-else>{{ service(x.id) }}</strong>
+                  <span class="hola-muted hola-small xa-aside">{{ x.host }}<template v-if="x.version"> · {{ x.version }}</template></span>
+                </div>
+                <span v-if="x.status === 'up'" class="hola-muted hola-small xa-row__side">{{ t('overview.ms', { n: number(x.latency_ms) }) }}</span>
+                <span :class="['hola-badge', x.status === 'up' ? 'hola-badge--success' : 'hola-badge--danger']">{{ t('overview.' + x.status, { status: x.http_status || '' }) }}</span>
+              </div>
+            </div>
+            <p v-if="s.health.data" class="hola-hint">{{ t('overview.servicesHint') }}</p>
+          </section>
+          </div>
+          <div class="xa-col">
           <section aria-labelledby="ov-top">
             <h2 id="ov-top" class="xa-head">{{ t('overview.top') }}<span class="hola-spacer"></span><a class="hola-small" href="#/usage">{{ t('nav.usage') }}</a></h2>
             <xa-load :of="s.outliers" @retry="loadOverview"></xa-load>
@@ -177,6 +162,21 @@
             </div>
             <p v-if="s.outliers.data" class="hola-hint">{{ t('overview.topHint') }}</p>
           </section>
+          <section aria-labelledby="ov-actions">
+            <h2 id="ov-actions" class="xa-head">{{ t('overview.actions') }}<span class="hola-spacer"></span><a class="hola-small" href="#/audit">{{ t('nav.audit') }}</a></h2>
+            <div v-if="s.overview.data" class="hola-card">
+              <div v-for="e in s.overview.data.actions" :key="e.id" class="xa-row">
+                <div class="xa-row__main">
+                  <p><strong>{{ auditAction(e.action) }}</strong> · <a v-if="targetHref(e)" :href="targetHref(e)">{{ e.target_name || e.target }}</a>
+                    <span v-if="e.result !== 'ok'" :class="['hola-badge', resultBadge(e.result)]">{{ t('audit.results.' + e.result) }}</span></p>
+                  <p v-for="d in auditDetails(e)" :key="d" class="hola-muted">{{ d }}</p>
+                  <p class="hola-muted">{{ e.actor_nick || e.actor }}, {{ date(e.time) }}<template v-if="e.reason"> · {{ e.reason }}</template></p>
+                </div>
+              </div>
+              <div v-if="!s.overview.data.actions.length" class="xa-row hola-muted">{{ t('overview.noActions') }}</div>
+            </div>
+          </section>
+          </div>
         </div>
       </div>
 
@@ -329,12 +329,12 @@
                   <template v-else>
                     <div class="hola-table-wrap">
                       <table class="hola-table hola-table--compact">
-                        <thead><tr><th scope="col">{{ t('resources.kind') }}</th><th scope="col">{{ t('resources.name') }}</th><th scope="col" class="xa-hide-sm">{{ t('resources.details') }}</th><th scope="col" class="is-num">{{ t('resources.size') }}</th><th scope="col">{{ t('common.status') }}</th><th scope="col" class="xa-hide-sm">{{ t('common.created') }}</th><th scope="col"><span class="hola-visually-hidden">{{ t('resources.open') }}</span></th></tr></thead>
+                        <thead><tr><th scope="col">{{ t('resources.kind') }}</th><th scope="col">{{ t('resources.name') }}</th><th scope="col" class="xa-hide-sm">{{ t('resources.details') }}</th><th scope="col" class="is-num">{{ t('resources.size') }}</th><th scope="col">{{ t('common.status') }}</th><th scope="col" class="xa-hide-sm">{{ t('common.created') }}</th><th scope="col" :aria-label="t('resources.open')"></th></tr></thead>
                         <tbody>
                           <tr v-for="r in (x.expanded ? x.resources : x.resources.slice(0, PREVIEW))" :key="r.kind + ':' + r.id">
                             <td><span class="hola-badge hola-badge--mono">{{ r.kind }}</span></td>
                             <td><div class="hola-truncate" :title="r.id">{{ r.name || r.id }}</div><div v-if="r.parent" class="hola-muted hola-small hola-mono hola-truncate">{{ t('resources.in') }} {{ r.parent }}</div></td>
-                            <td class="hola-small xa-hide-sm"><span v-for="(v, k) in (r.details || {})" :key="k" class="xa-nowrap">{{ k }}: <span class="hola-mono">{{ v }}</span>&nbsp; </span></td>
+                            <td class="hola-small xa-hide-sm"><span v-for="(v, k) in (r.details || {})" :key="k" >{{ k }}: <span class="hola-mono">{{ v }}</span>&nbsp; </span></td>
                             <td class="is-num xa-nowrap">{{ r.size == null ? '—' : bytes(r.size) }}</td>
                             <td>{{ r.status || '—' }}</td>
                             <td class="xa-nowrap xa-hide-sm">{{ date(r.created) }}</td>
@@ -451,7 +451,7 @@
             <template v-if="s.userPlan.data">
               <p style="margin-top: 0;"><strong>{{ s.userPlan.data.plan.name }}</strong>, {{ t('plan.accountSource.' + s.userPlan.data.source) }}.
                 <template v-if="assignment && assignment.reason"><br /><span class="hola-muted hola-small">{{ t('common.reason') }}: {{ assignment.reason }}. {{ t('common.by', { by: nickOf(assignment.by, s.userPlan.data.nicks), date: date(nanos(assignment.at)) }) }}</span></template></p>
-              <p class="hola-hint">{{ t('plan.accountHint') }}</p>
+              <p class="hola-hint">{{ t('plan.accountHint') }} <template v-if="allOwnPlan">{{ t('plan.ownPlans') }}</template></p>
               <xa-load :of="s.limits" @retry="loadPlan"></xa-load>
               <p v-for="x in limitSourceErrors" :key="x" class="hola-alert hola-alert--warning">{{ x }}</p>
               <limits-table v-if="accountRows.length" :rows="accountRows"></limits-table>
@@ -477,7 +477,7 @@
               <tr v-if="s.overview.data && s.overview.data.plans"><td>{{ t('plans.projects') }}</td><td v-for="p in s.catalog.data.plans" :key="p.id" class="is-num"><a :href="hash('projects', { plan: p.id })">{{ number(s.overview.data.plans[p.id] || 0) }}</a></td></tr>
               <template v-for="g in planGroups" :key="g.title">
                 <tr class="xa-group"><td :colspan="s.catalog.data.plans.length + 1">{{ g.title }}</td></tr>
-                <tr v-for="r in g.rows" :key="r.key"><td>{{ r.label }}<div v-if="r.label !== r.key" class="hola-mono hola-small hola-muted xa-hide-sm">{{ r.key }}</div></td><td v-for="(v, i) in r.values" :key="i" class="is-num">{{ v }}</td></tr>
+                <tr v-for="r in g.rows" :key="r.key"><td>{{ r.label }}<div v-if="r.label !== r.key" class="hola-mono hola-small hola-muted xa-hide-sm">{{ r.key }}</div></td><td v-for="(v, i) in r.values" :key="i" :class="['is-num', v.length < 16 ? 'xa-nowrap' : '']">{{ v }}</td></tr>
               </template>
             </tbody>
           </table>
@@ -553,16 +553,16 @@
         <xa-load :of="s.audit" @retry="load"></xa-load>
         <template v-if="s.audit.data">
           <div class="hola-table-wrap">
-            <table class="hola-table hola-table--compact">
+            <table class="hola-table hola-table--compact xa-blocks">
               <thead><tr><th scope="col">{{ t('audit.when') }}</th><th scope="col">{{ t('audit.actor') }}</th><th scope="col">{{ t('audit.action') }}</th><th scope="col">{{ t('audit.target') }}</th><th scope="col">{{ t('audit.result') }}</th></tr></thead>
               <tbody>
                 <tr v-for="e in s.audit.data.items" :key="e.id">
                   <td class="xa-nowrap" :title="e.request_id ? t('audit.requestId') + ': ' + e.request_id : null">{{ date(e.time) }}</td>
-                  <td><a :href="hash('users/' + enc(e.actor))">{{ e.actor_nick || e.actor }}</a></td>
+                  <td :data-label="t('audit.actor')"><a :href="hash('users/' + enc(e.actor))">{{ e.actor_nick || e.actor }}</a></td>
                   <td>{{ auditAction(e.action) }}
                     <div v-for="d in auditDetails(e)" :key="d" class="hola-small">{{ d }}</div>
                     <div v-if="e.reason" class="hola-small hola-muted xa-pre">{{ t('common.reason') }}: {{ e.reason }}</div></td>
-                  <td><a v-if="targetHref(e)" :href="targetHref(e)">{{ e.target_name || e.target }}</a><span v-else class="hola-muted">{{ t('audit.platform') }}</span></td>
+                  <td :data-label="t('audit.target')"><a v-if="targetHref(e)" :href="targetHref(e)">{{ e.target_name || e.target }}</a><span v-else class="hola-muted">{{ t('audit.platform') }}</span></td>
                   <td><span :class="['hola-badge', resultBadge(e.result)]">{{ t('audit.results.' + e.result) }}</span><div v-if="e.error" class="hola-small hola-muted">{{ errorCode(e.error) }}</div></td>
                 </tr>
                 <tr v-if="!s.audit.data.items.length"><td colspan="5" class="xa-empty">{{ t('audit.none') }}</td></tr>

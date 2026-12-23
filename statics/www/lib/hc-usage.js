@@ -27,6 +27,7 @@
     vcpu_seconds: { label: 'CPU', hint: 'vCPU reservadas por los contenedores en marcha, por tiempo.' },
     gib_seconds: { label: 'Memoria', hint: 'Memoria reservada por los contenedores en marcha, por tiempo.' },
     image_bytes: { label: 'Imágenes de contenedor', hint: 'Espacio de las imágenes en el registro.' },
+    volume_bytes: { label: 'Volúmenes', hint: 'Espacio de los volúmenes de los contenedores.' },
     storage_bytes: { label: 'Almacenamiento', hint: 'Espacio ocupado.' },
     ops: { label: 'Operaciones', hint: 'Operaciones sobre las bases de datos.' },
     ingest_bytes: { label: 'Logs recibidos', hint: 'Bytes de logs recibidos.' },
