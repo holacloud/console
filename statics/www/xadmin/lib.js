@@ -1,0 +1,200 @@
+/* Pure functions of /xadmin/ (no DOM): formats, units of the limits and what
+ * needs attention. Loaded by index.html and by tests/xadmin_test.cjs. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.XaLib = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const LOCALE = 'es-ES';
+  const num = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
+  const pct = new Intl.NumberFormat(LOCALE, { style: 'percent', maximumFractionDigits: 0 });
+  const dateFmt = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
+  const dayFmt = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium' });
+
+  // enforced limits: label, how an input shows them and the text of a value
+  const LIMITS = {
+    'run.max_containers': { label: 'Aplicaciones activas', main: true },
+    'run.max_total_cpu_millicores': { label: 'CPU total', main: true },
+    'run.max_total_memory_mib': { label: 'Memoria total', main: true },
+    'run.max_cpu_millicores_per_container': { label: 'CPU por aplicación', main: true },
+    'run.max_memory_mib_per_container': { label: 'Memoria por aplicación', main: true },
+    'run.max_image_bytes_per_container': { label: 'Imágenes por aplicación', main: true, hint: 'Si la aplicación tiene una cuota de imágenes propia menor, manda esa.' },
+    'run.max_volumes_per_container': { label: 'Volúmenes por aplicación' },
+    'run.max_volume_bytes_per_volume': { label: 'Tamaño de cada volumen' },
+    'run.max_config_files_per_container': { label: 'Archivos de configuración por aplicación' },
+    'run.max_config_file_bytes': { label: 'Tamaño de cada archivo de configuración', input: 'MiB' },
+    'run.max_env_vars_per_container': { label: 'Variables de entorno por aplicación' },
+    'run.max_startup_timeout_seconds': { label: 'Tiempo de arranque' },
+    'run.allowed_backup_schedules': { label: 'Frecuencias de copia de seguridad' },
+    'run.max_backups_keep': { label: 'Copias de seguridad conservadas' },
+  };
+  const SCHEDULES = { off: 'sin copias', hourly: 'cada hora', daily: 'diaria', weekly: 'semanal', monthly: 'mensual' };
+
+  function limitLabel(key) { return (LIMITS[key] && LIMITS[key].label) || key; }
+
+  function date(s) {
+    if (!s) return '—';
+    const d = new Date(s);
+    return isNaN(d) ? '—' : dateFmt.format(d);
+  }
+  function day(s) {
+    const d = new Date(s);
+    return !s || isNaN(d) ? '—' : dayFmt.format(d);
+  }
+
+  // Bytes of a limit or a quota: the catalog uses decimal units (1 GB = 10^9)
+  // except whole MiB (config files).
+  function limitBytes(n) {
+    if (n >= 1048576 && n % 1048576 === 0) return n % 1073741824 === 0 ? num.format(n / 1073741824) + ' GiB' : num.format(n / 1048576) + ' MiB';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let i = 0;
+    while (n >= 1000 && i < units.length - 1) { n /= 1000; i++; }
+    return num.format(n) + ' ' + units[i];
+  }
+
+  // value of a limit in words; null is "no limit"
+  function limitText(value, unit) {
+    if (value === null || value === undefined) return 'Sin límite';
+    if (unit === 'list') return value.length ? value.map((v) => SCHEDULES[v] || String(v)).join(', ') : 'ninguna';
+    switch (unit) {
+      case 'millicores': return num.format(value / 1000) + (value === 1000 ? ' núcleo' : ' núcleos');
+      case 'MiB': return value >= 1024 ? num.format(value / 1024) + ' GiB' : num.format(value) + ' MiB';
+      case 'bytes': return limitBytes(value);
+      case 's': return num.format(value) + ' s';
+    }
+    return num.format(value);
+  }
+
+  // unit of the inputs: {unit, factor} (input value × factor = limit value)
+  function inputUnit(key, unit) {
+    switch (unit) {
+      case 'millicores': return { unit: 'núcleos', factor: 1000, step: 0.25 };
+      case 'bytes': return LIMITS[key] && LIMITS[key].input === 'MiB' ? { unit: 'MiB', factor: 1048576, step: 1 } : { unit: 'GB', factor: 1e9, step: 1 };
+      case 'MiB': return { unit: 'MiB', factor: 1, step: 256 };
+      case 's': return { unit: 's', factor: 1, step: 60 };
+    }
+    return { unit: '', factor: 1, step: 1 };
+  }
+  // number typed by a person ("0,5" or "0.5") -> limit value; NaN if invalid
+  function parseInput(text, key, unit) {
+    const s = String(text === null || text === undefined ? '' : text).trim().replace(',', '.');
+    if (!/^\d+(\.\d+)?$/.test(s)) return NaN;
+    const v = Math.round(Number(s) * inputUnit(key, unit).factor);
+    return v >= 1 ? v : NaN;
+  }
+  function toInput(value, key, unit) {
+    if (value === null || value === undefined) return '';
+    return String(Math.round((value / inputUnit(key, unit).factor) * 1000) / 1000);
+  }
+
+  // is `value` more generous than the plan? (as plans.Raise in glue2)
+  function isAbove(plan, value) {
+    if (plan === null || plan === undefined) return false;
+    if (value === null) return true;
+    if (Array.isArray(plan)) return value.some((v) => !plan.includes(v));
+    return value > plan;
+  }
+
+  // used / limit, 0-1 (null: not comparable)
+  function ratio(used, limit) {
+    if (typeof used !== 'number' || typeof limit !== 'number') return null;
+    if (limit === 0) return used > 0 ? 1 : 0;
+    return Math.min(1, used / limit);
+  }
+
+  // Raising the size of one app is useless if the total of the account does
+  // not allow it. values: key -> limit in force after the change.
+  function uselessRaises(values) {
+    const out = [];
+    for (const [app, total] of [['run.max_cpu_millicores_per_container', 'run.max_total_cpu_millicores'], ['run.max_memory_mib_per_container', 'run.max_total_memory_mib']]) {
+      const a = values[app], t = values[total];
+      if (typeof t === 'number' && (a === null || a === undefined || a > t)) out.push({ app, total });
+    }
+    return out;
+  }
+
+  const DAY = 86400000;
+  const ORDER = { danger: 0, warning: 1, info: 2 };
+
+  /* What needs attention, most serious first. Each source is
+   * {data, error}: a source that failed is an item itself, so an empty list
+   * always means that everything was checked.
+   *   {level, kind, ...data for the text} */
+  function attention(src, now) {
+    const out = [];
+    const failed = (kind, s) => { if (s.error) out.push({ level: 'warning', kind: 'unchecked', source: kind, error: s.error }); };
+    failed('health', src.health); failed('limits', src.limits); failed('outliers', src.outliers); failed('overview', src.overview);
+
+    const health = src.health.data;
+    if (health) {
+      if (health.glue) {
+        for (const name of Object.keys(health.glue.checks || {}).sort()) {
+          const c = health.glue.checks[name];
+          if (!c.ok) out.push({ level: 'danger', kind: 'glue', check: name, detail: c.detail || '' });
+        }
+      }
+      for (const s of health.services || []) {
+        if (s.status !== 'up') out.push({ level: 'danger', kind: 'service', service: s.id, project: s.project, detail: s.error || 'HTTP ' + s.http_status });
+      }
+    }
+    const limits = src.limits.data;
+    if (limits) {
+      for (const s of limits.sources || []) {
+        if (s.status !== 'ok') out.push({ level: 'warning', kind: 'source', service: s.service, detail: s.error || s.status });
+      }
+      if (limits.quotas_error) out.push({ level: 'warning', kind: 'unchecked', source: 'quotas', error: limits.quotas_error });
+      for (const l of limits.leftovers || []) {
+        out.push({ level: l.state === 'suspended' ? 'info' : 'warning', kind: 'leftover', project: l.id, name: l.name || l.id, state: l.state, active: l.active, service: l.service });
+      }
+      for (const p of limits.projects || []) {
+        const over = p.limits.filter((l) => l.level === 'over');
+        const near = p.limits.filter((l) => l.level === 'near');
+        const full = p.limits.filter((l) => l.level === 'full');
+        const base = { project: p.id, name: p.name || p.id, account: p.account, plan: p.plan };
+        if (over.length) out.push(Object.assign({ level: 'warning', kind: 'over', rows: over }, base));
+        if (near.length + full.length) out.push(Object.assign({ level: 'info', kind: 'near', rows: full.concat(near) }, base));
+        const quotas = p.quotas || [];
+        if (quotas.length) out.push(Object.assign({ level: quotas.some((q) => q.level === 'over') ? 'warning' : 'info', kind: 'quota', quotas }, base));
+      }
+    }
+    if (src.outliers.data) {
+      for (const s of src.outliers.data.spikes || []) {
+        out.push({ level: 'info', kind: 'spike', project: s.project.id, name: s.project.name || s.project.id, system: !!s.system, spike: s });
+      }
+    }
+    if (src.overview.data) {
+      for (const w of src.overview.data.warnings || []) out.push({ level: 'warning', kind: 'unchecked', source: w, error: '' });
+      for (const r of src.overview.data.raised || []) {
+        if (r.expires && new Date(r.expires) - now < 7 * DAY) out.push({ level: 'info', kind: 'expiring', project: r.project, name: r.name || r.project, raised: r });
+      }
+    }
+    return out.map((v, i) => [v, i]).sort((a, b) => ORDER[a[0].level] - ORDER[b[0].level] || a[1] - b[1]).map((x) => x[0]);
+  }
+
+  // #/projects/<id>?q=... -> {parts, query}
+  function parseHash(hash) {
+    const raw = String(hash || '').replace(/^#\/?/, '');
+    const i = raw.indexOf('?');
+    const decode = (s) => { try { return decodeURIComponent(s); } catch (e) { return s; } };
+    const parts = (i < 0 ? raw : raw.slice(0, i)).split('/').filter(Boolean).map(decode);
+    return { parts, query: Object.fromEntries(new URLSearchParams(i < 0 ? '' : raw.slice(i + 1))) };
+  }
+  // hash with only the filters that are not the default
+  function buildHash(path, query) {
+    const q = new URLSearchParams();
+    for (const k of Object.keys(query || {})) if (query[k]) q.set(k, query[k]);
+    const s = q.toString();
+    return '#/' + path + (s ? '?' + s : '');
+  }
+
+  // only absolute http(s) links
+  function safeURL(url) { return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : ''; }
+  // link to a host of a project, on the scheme and port of this console
+  function hostURL(host, loc) {
+    return /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(host) ? loc.protocol + '//' + host + (loc.port ? ':' + loc.port : '') + '/' : '';
+  }
+
+  return { LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, ratio, uselessRaises, attention, parseHash, buildHash, safeURL, hostURL, date, day,
+    number: (n) => num.format(n), percent: (n) => pct.format(n) };
+});

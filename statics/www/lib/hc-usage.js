@@ -1,4 +1,4 @@
-/* Usage views of the console (usage.html and admin.html): Spanish labels
+/* Usage views of the console (usage.html and xadmin/): Spanish labels
  * of the meters, es-ES formatting of their units and a Vue 3 component
  * <hc-usage> with one card per meter (month value + daily bars).
  *
