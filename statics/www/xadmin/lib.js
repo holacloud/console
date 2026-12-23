@@ -96,6 +96,44 @@
     return value > plan;
   }
 
+  // limit in force with an override over the plan (plans.applyOverrides in
+  // glue2): the more generous of both. undefined override = none.
+  function generous(plan, override) {
+    if (plan === undefined) plan = null;
+    if (override === undefined || !isAbove(plan, override)) return plan;
+    if (Array.isArray(plan) && Array.isArray(override)) return plan.concat(override.filter((v) => !plan.includes(v)));
+    return override;
+  }
+  function sameValue(a, b) {
+    if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v) => b.includes(v));
+    return a === b;
+  }
+
+  // "1 -> 5" of the audit log ("unlimited", "off daily") -> [from, to] in words
+  function auditChange(text, unit) {
+    const words = (s) => {
+      s = s.trim();
+      if (s === 'unlimited') return limitText(null);
+      if (unit === 'list') return limitText(s.split(' ').filter(Boolean), 'list');
+      return /^\d+$/.test(s) ? limitText(Number(s), unit) : s;
+    };
+    return String(text).split(' -> ').map(words).join(' → ');
+  }
+
+  // What a plan would change: rows [{key, unit, limit, used, override}] ->
+  // {changes: [{key, unit, from, to}], over: [key], raised}
+  function planEffects(rows, limits) {
+    const out = { changes: [], over: [], raised: false };
+    for (const r of rows) {
+      const override = r.override && !r.override.expired ? r.override.value : undefined;
+      const to = generous(limits[r.key], override);
+      if (override !== undefined && isAbove(limits[r.key], override)) out.raised = true;
+      if (!sameValue(r.limit, to)) out.changes.push({ key: r.key, unit: r.unit, from: r.limit, to });
+      if (typeof r.used === 'number' && typeof to === 'number' && r.used > to) out.over.push(r.key);
+    }
+    return out;
+  }
+
   // used / limit, 0-1 (null: not comparable)
   function ratio(used, limit) {
     if (typeof used !== 'number' || typeof limit !== 'number') return null;
@@ -195,6 +233,6 @@
     return /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(host) ? loc.protocol + '//' + host + (loc.port ? ':' + loc.port : '') + '/' : '';
   }
 
-  return { LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, ratio, uselessRaises, attention, parseHash, buildHash, safeURL, hostURL, date, day,
+  return { LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, generous, sameValue, auditChange, planEffects, ratio, uselessRaises, attention, parseHash, buildHash, safeURL, hostURL, date, day,
     number: (n) => num.format(n), percent: (n) => pct.format(n) };
 });

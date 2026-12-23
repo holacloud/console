@@ -26,3 +26,21 @@ func UIKitHeaders(next box.H) box.H {
 		next(ctx)
 	}
 }
+
+// AdminPrefix is the administration of the platform (statics/www/xadmin).
+const AdminPrefix = "/xadmin/"
+
+// AdminHeaders keeps the administration out of the frames of any page: a
+// click on it runs with the session of a platform admin.
+func AdminHeaders(next box.H) box.H {
+	return func(ctx context.Context) {
+		r := box.GetRequest(ctx)
+		if strings.HasPrefix(r.URL.Path, AdminPrefix) {
+			h := box.GetResponse(ctx).Header()
+			h.Set("Content-Security-Policy", "frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
+			h.Set("X-Frame-Options", "DENY")
+			h.Set("X-Content-Type-Options", "nosniff")
+		}
+		next(ctx)
+	}
+}
