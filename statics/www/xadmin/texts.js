@@ -1,0 +1,167 @@
+/* Texts of /xadmin/ (es only for now), grouped for i18n. Terms: glossary of
+ * hola-ui (docs/glosario-es.md). A list is [singular, plural], see tn(). */
+(function (global) {
+  'use strict';
+  const MESSAGES = {
+    title: 'Administración',
+    nav: { label: 'Secciones de administración', overview: 'Resumen', projects: 'Proyectos', users: 'Usuarios', plans: 'Planes', usage: 'Uso', audit: 'Auditoría', search: 'Búsqueda' },
+    access: {
+      signedOutTitle: 'Inicia sesión', signedOutText: 'La administración de la plataforma necesita una sesión de administrador.', login: 'Iniciar sesión',
+      forbiddenTitle: 'No tienes acceso', forbiddenText: 'Esta sección es solo para administradores de la plataforma. Tu cuenta «{name}» no lo es.', backToConsole: 'Volver a la consola',
+    },
+    common: {
+      loading: 'Cargando…', id: 'ID', created: 'Alta', updated: 'Actualizado', yes: 'Sí', no: 'No', none: '—', project: 'Proyecto', account: 'Cuenta', user: 'Usuario', plan: 'Plan', status: 'Estado',
+      prev: 'Anterior', next: 'Siguiente', range: '{from}–{to} de {total}', refresh: 'Actualizar', retry: 'Reintentar', cancel: 'Cancelar', close: 'Cerrar', all: 'Todos', seeAll: 'Ver todo ({n})', seeLess: 'Ver menos', filter: 'Filtrar',
+      partial: 'Algunos datos no se han podido leer: la lista puede estar incompleta.', by: 'Por {by}, el {date}.', reason: 'Motivo', system: 'sistema',
+    },
+    errors: {
+      http: 'Error {status}: {message}', network: 'No se ha podido conectar con Glue.', noDetail: 'sin detalle',
+      not_supported: 'El Glue desplegado todavía no tiene esta función: hay que actualizar glue2.',
+      plans_unavailable: 'Este Glue no tiene planes.',
+      usage_unavailable: 'Este Glue no mide el uso.',
+      conflict: 'Otro cambio se ha aplicado a la vez y este no se ha guardado. Revisa el estado actual y vuelve a intentarlo.',
+      cannot_ban_admin: 'No se puede bloquear a un administrador de la plataforma.', cannot_ban_self: 'No puedes bloquearte a ti mismo.',
+      system_project: 'Los proyectos de sistema no admiten esta acción.', project_deleted: 'El proyecto está eliminado.',
+      cleanup_incomplete: 'La acción se ha aplicado, pero la limpieza no ha terminado. Repítela para completarla.',
+      confirmation_mismatch: 'La confirmación no coincide con el nombre.', reason_required: 'Escribe el motivo.', reason_too_long: 'El motivo admite 500 caracteres como máximo.',
+      cross_origin: 'La petición no sale de la consola (origen distinto). Recarga la página.', origin_required: 'La petición no sale de la consola (falta el origen). Recarga la página.',
+      invalid_expires: 'La caducidad tiene que ser una fecha futura.',
+    },
+    search: { label: 'Buscar proyectos y usuarios', placeholder: 'Proyecto, host, usuario o ID…', button: 'Buscar', title: 'Resultados de «{q}»', empty: 'Escribe algo en el buscador.', noProjects: 'Ningún proyecto coincide.', noUsers: 'Ningún usuario coincide.', more: 'Ver los {n} resultados' },
+    overview: {
+      live: 'Proyectos activos', suspended: 'Suspendidos', users: 'Usuarios', banned: 'Bloqueados', plans: 'Proyectos por plan',
+      attention: 'Necesita atención', nothing: 'Nada pendiente: los servicios responden y ningún proyecto está cerca de sus límites.', checking: 'Comprobando servicios, límites y uso…', at: 'Comprobado el {date}.',
+      services: 'Servicios', servicesHint: 'Glue pregunta a la API de cada servicio. «Responde» significa que contesta sin error, no que todas sus funciones estén bien.',
+      up: 'responde', error: 'error {status}', down: 'no responde', ready: 'listo', notReady: 'no está listo', glueInstance: 'instancia {id}', ms: '{n} ms',
+      restricted: 'Suspendidos y bloqueados', noRestricted: 'No hay proyectos suspendidos ni usuarios bloqueados.',
+      raised: 'Límites ampliados', noRaised: 'Ningún proyecto tiene límites por encima de su plan.', raisedText: '{label}: {value} (el plan da {plan})', expires: 'Caduca el {date}', never: 'Sin caducidad',
+      top: 'Quién más consume este mes', topHint: 'El proyecto con más consumo de cada medidor, sin contar los de sistema.', share: '{share} del total', noTop: 'Sin uso registrado este mes.',
+      actions: 'Últimas acciones', noActions: 'Todavía no hay acciones registradas.',
+    },
+    attention: {
+      danger: 'grave', warning: 'revisar', info: 'aviso',
+      unchecked: 'No se ha podido comprobar: {source}. {error}',
+      sources: { health: 'el estado de los servicios', limits: 'los límites de los proyectos', outliers: 'el uso', overview: 'el estado de proyectos y usuarios', quotas: 'las cuotas mensuales', users: 'los usuarios', plans: 'los planes', audit: 'la auditoría' },
+      source: '{service} no ha dado su consumo, así que no se sabe quién está cerca de sus límites ({detail}).',
+      glue: 'Glue no está listo: {check} ({detail}).', service: 'El servicio «{service}» falla: {detail}.',
+      over: 'por encima del límite', near: 'al límite o cerca', quota: 'cuota mensual (hoy no corta nada)',
+      rowText: '{label}: {used} de {limit}',
+      leftover: { deleted: 'Proyecto eliminado con {n} en marcha en {service}.', unknown: 'Proyecto que Glue no conoce, con {n} en marcha en {service}.', suspended: 'Proyecto suspendido con {n} en marcha en {service}.' },
+      apps: ['{n} aplicación', '{n} aplicaciones'],
+      spike: '{meter}: {value} el {day}, frente a una media diaria de {average}.', spikeNew: '{meter}: {value} el {day}, sin uso los 7 días anteriores.',
+      expiring: '{label} vuelve al plan el {date}.',
+      account: 'cuenta', projects: 'Proyectos: {list}', adjust: 'Ver límites', open: 'Abrir', usage: 'Ver el uso',
+    },
+    users: {
+      search: 'Buscar usuarios', searchPlaceholder: 'Nick o ID', projects: 'Proyectos', lastLogin: 'Último acceso', none: 'Ningún usuario coincide.', state: 'Estado', banned: 'Bloqueados', active: 'Sin bloquear',
+      unregistered: 'sin registro', unregisteredHint: 'Es propietario de proyectos, pero no tiene ficha de usuario', admin: 'administrador', isBanned: 'bloqueado',
+      email: 'Correo', providers: 'Acceso con', activeSessions: 'Sesiones activas', owned: 'Proyectos', notFound: 'Este usuario no existe.',
+      bannedTitle: 'Usuario bloqueado.', bannedEffects: 'No puede iniciar sesión y Glue rechaza sus claves de API. Sus proyectos siguen activos.',
+    },
+    projects: {
+      search: 'Buscar proyectos', searchPlaceholder: 'Nombre, ID, host o propietario', state: 'Estado', live: 'Activos', suspended: 'Suspendidos', deleted: 'Eliminados', system: 'De sistema',
+      owners: 'Propietarios', hosts: 'Hosts', apiKeys: 'Claves de API', none: 'Ningún proyecto coincide.', auth: 'Inicio de sesión activo', apiKeysEnabled: 'Claves de API activas',
+      isSuspended: 'suspendido', isDeleted: 'eliminado', raised: ['{n} límite ampliado', '{n} límites ampliados'], notFound: 'Este proyecto no existe.', jump: 'Ir a',
+      suspendedTitle: 'Proyecto suspendido.', suspendedEffects: 'Sus hosts responden 503, Glue rechaza sus claves de API y los propietarios solo pueden consultarlo. Sus aplicaciones de Run siguen en marcha.',
+      deletedTitle: 'Proyecto eliminado.', deletedEffects: 'Ya no tiene hosts ni claves de API. Lo que tuviera en otros servicios no se ha eliminado: aparece en «Recursos por servicio».',
+      billedTo: 'cuenta',
+    },
+    plan: {
+      title: 'Plan y límites', change: 'Cambiar plan', raise: 'Ampliar límites', unlimited: 'Proyecto de sistema: no tiene límites.',
+      source: { project: 'asignado a este proyecto', account: 'el de la cuenta «{account}»', default: 'el plan por defecto: ni el proyecto ni la cuenta tienen otro' },
+      accountSource: { account: 'asignado a la cuenta', default: 'el plan por defecto' },
+      limit: 'Límite', used: 'En uso', inForce: 'Límite en vigor', planGives: 'El plan da {plan}', noEffect: 'Ampliación a {value} sin efecto: el plan ya da lo mismo o más.', ownPlans: 'Todos sus proyectos tienen plan propio: estos límites no se les aplican.', perAccount: 'Suma de todos los proyectos de la cuenta', perApp: 'Por aplicación (la que más usa)',
+      own: '{n} en este proyecto', unknown: 'sin datos', raised: 'ampliado', expired: 'ampliación caducada el {date}', edit: 'Editar', raiseOne: 'Ampliar', reset: 'Volver al plan',
+      level: { over: 'superado', full: 'al límite', near: 'cerca' }, overHint: 'Lo que ya hay por encima del límite sigue funcionando, pero no puede crecer.',
+      noConsumption: 'No se sabe cuánto se usa: {detail}', enforced: 'Run aplica los cambios en un minuto como máximo.',
+      quotas: 'Cuotas mensuales del plan', quotasHint: 'Son informativas: hoy ningún servicio corta al superarlas. Cuentan todos los proyectos de la cuenta.', quota: 'Cuota', quotaUsed: 'Este mes', quotaOwn: 'De este proyecto', notMeasured: 'sin medidor',
+      accountHint: 'El plan de la cuenta vale para todos sus proyectos, salvo los que tienen uno propio.', projectPlan: 'Plan del proyecto', ownPlan: 'propio',
+      dialog: {
+        titleProject: 'Cambiar el plan de «{name}»', titleUser: 'Cambiar el plan de la cuenta «{name}»', label: 'Plan', current: '(actual)',
+        inherit: 'El de la cuenta: {plan}', inheritDefault: 'El plan por defecto: {plan}',
+        effects: 'Qué cambia', same: 'Los límites que se aplican no cambian.', over: 'Quedará por encima del nuevo límite: {list}. Nada se detiene, pero no podrá crecer hasta bajar.',
+        account: ['Afecta a {n} proyecto de la cuenta.', 'Afecta a {n} proyectos de la cuenta.'], keeps: ['{n} proyecto tiene plan propio y no cambia.', '{n} proyectos tienen plan propio y no cambian.'],
+        raisedStay: 'Los límites ampliados del proyecto se mantienen mientras den más que el plan.', confirm: 'Cambiar plan', choose: 'Elige un plan distinto del actual.',
+        done: 'Plan de «{name}» cambiado a {plan}.', noop: 'El plan de «{name}» ya era ese: no ha cambiado nada.',
+      },
+      raiseDialog: {
+        title: 'Ampliar límites de «{name}»', intro: 'El plan {plan} no cambia: estos valores sustituyen a los suyos solo en este proyecto. Escribe solo los que quieras ampliar; vaciar uno ampliado lo devuelve al plan.',
+        accountGroup: 'Para el total de la cuenta', accountHint: 'Se compara con la suma de todos los proyectos de la cuenta, pero la ampliación solo vale al crear o ampliar aplicaciones de este proyecto.',
+        appGroup: 'Por aplicación', more: 'Más límites', gives: 'El plan da {plan}', nowRaised: 'ahora {value}', used: 'en uso {used}', noLimit: 'Sin límite',
+        expiry: 'Caducidad', expiryHint: 'Vale para los límites que cambies ahora. Al caducar se vuelve al plan: lo que ya esté creado sigue funcionando, pero no puede crecer.',
+        expiryOptions: { never: 'Sin caducidad', 7: 'Dentro de 7 días', 30: 'Dentro de 30 días', 90: 'Dentro de 90 días', date: 'Hasta una fecha…' }, date: 'Último día',
+        summary: 'Qué cambia', until: 'hasta el {date}', forever: 'sin caducidad', back: 'vuelve al plan', nothing: 'Todavía no has cambiado ningún límite.',
+        useless: 'Aunque amplíes «{app}», «{total}» ({value}) lo seguirá impidiendo. Amplía también ese.', max: 'Run no acepta más de {max}.', above: 'Tiene que ser mayor que lo que da el plan ({plan}).', invalid: 'Escribe un número mayor que cero.',
+        confirm: 'Guardar límites', done: 'Límites de «{name}» guardados.', noop: 'No ha cambiado nada: los límites de «{name}» ya eran esos.',
+      },
+      resetDialog: { title: '¿Devolver al plan «{label}»?', text: 'El límite pasa de {from} a {to} en «{name}». Lo que ya esté por encima sigue funcionando, pero no puede crecer.', confirm: 'Volver al plan', done: '«{label}» vuelve a lo que da el plan en «{name}».' },
+    },
+    plans: {
+      title: 'Planes', hint: 'Qué da cada plan. Aquí se asignan; los valores se cambian en el catálogo de Glue (opción -plans.catalog), no desde esta página.',
+      enforced: 'Límites que se aplican', quotas: 'Cuotas mensuales (informativas)', others: 'Límites del catálogo que todavía no aplica ningún servicio', projects: 'Proyectos', default: 'por defecto',
+    },
+    routers: { title: 'Hosts y routers', type: 'Tipo', hosts: 'Hosts', paths: 'Rutas', target: 'Destino', headers: 'Cabeceras', unverified: 'sin verificar', in: 'entrada', out: 'salida', none: 'Sin routers.', hint: 'Solo se muestran los nombres de las cabeceras y el destino sin credenciales.' },
+    keys: { title: 'Claves de API', name: 'Nombre', owner: 'Creada por', secrets: 'Secretos', hostRules: 'Reglas de host', count: '{active} activos · {revoked} revocados', none: 'Sin claves de API.', hint: 'Nunca se muestran la clave ni los secretos: solo sus datos.' },
+    config: { title: 'Configuración', none: 'Sin claves de configuración.', unavailable: 'No disponible en este Glue.', secrets: 'Secretos', noSecrets: 'Sin secretos.', hidden: 'valor oculto' },
+    resources: {
+      title: 'Recursos por servicio', loading: 'Consultando los servicios…', hint: 'Glue pregunta a cada servicio; si alguno falla, el resto se muestra igualmente.', noServices: 'No hay servicios de plataforma configurados.',
+      unsupported: 'Este servicio todavía no informa de sus recursos.', failed: 'El servicio no ha respondido: {error}', truncated: 'lista incompleta', empty: 'Sin recursos en este servicio.',
+      showAll: 'Ver los {n} recursos', kind: 'Tipo', name: 'Nombre', details: 'Detalles', size: 'Tamaño', open: 'Abrir', in: 'en', status: { ok: 'responde', unsupported: 'no disponible', error: 'error' },
+    },
+    actions: {
+      reasonLabel: 'Motivo', reasonHint: 'Obligatorio. Queda en la auditoría; no escribas secretos.', reasonRequired: 'Escribe el motivo.', confirmLabel: 'Escribe «{name}» para confirmar', confirmMismatch: 'No coincide con el nombre.', working: 'Aplicando…',
+      adminsProtected: 'No se puede bloquear a un administrador de la plataforma ni a ti mismo.', systemProtected: 'Los proyectos de sistema no se pueden suspender ni eliminar.',
+      suspend: { button: 'Suspender', title: '¿Suspender el proyecto «{name}»?', confirm: 'Suspender', text: 'Sus hosts responderán 503, Glue rechazará sus claves de API y credenciales, y los propietarios solo podrán consultarlo. Sus aplicaciones de Run siguen en marcha y contando uso. Puedes reactivarlo en cualquier momento.', done: 'Proyecto «{name}» suspendido.', noop: 'El proyecto «{name}» ya estaba suspendido.' },
+      resume: { button: 'Reactivar', title: '¿Reactivar el proyecto «{name}»?', confirm: 'Reactivar', text: 'Sus hosts, claves de API y credenciales volverán a funcionar.', done: 'Proyecto «{name}» reactivado.', noop: 'El proyecto «{name}» no estaba suspendido.' },
+      delete: { button: 'Eliminar', title: '¿Eliminar el proyecto «{name}»?', confirm: 'Eliminar', text: 'Se elimina el proyecto, se revocan todas sus claves de API y se liberan sus hosts. Esta acción no se puede deshacer.', done: 'Proyecto «{name}» eliminado: {keys}, {hosts}.', noop: 'El proyecto «{name}» ya estaba eliminado y no quedaba nada por limpiar.' },
+      cleanup: { button: 'Repetir la limpieza', title: '¿Repetir la limpieza de «{name}»?', confirm: 'Repetir la limpieza', text: 'El proyecto ya está eliminado. Se vuelven a revocar sus claves de API y a liberar sus hosts, por si quedó algo a medias.', done: 'Limpieza de «{name}» terminada: {keys}, {hosts}.', noop: 'No quedaba nada por limpiar en «{name}».' },
+      resources: 'Lo que tiene en otros servicios no se elimina y se queda sin dueño:', uncounted: 'no ha respondido', unsupported: 'no informa de sus recursos', noCounts: 'No hay recuentos de recursos.', stopFirst: 'Tiene {n} en marcha en Run que seguirán funcionando después de eliminarlo.',
+      keysCount: ['{n} clave de API revocada', '{n} claves de API revocadas'], hostsCount: ['{n} host liberado', '{n} hosts liberados'], sessionsCount: ['{n} sesión cerrada', '{n} sesiones cerradas'],
+      ban: { button: 'Bloquear usuario', title: '¿Bloquear al usuario «{name}»?', confirm: 'Bloquear', text: 'Se cerrarán todas sus sesiones, no podrá iniciar sesión y Glue rechazará las claves de API que haya creado. Sus proyectos siguen activos: suspéndelos aparte si hace falta. Puedes desbloquearlo en cualquier momento.', done: 'Usuario «{name}» bloqueado: {sessions}.', noop: 'El usuario «{name}» ya estaba bloqueado.' },
+      unban: { button: 'Desbloquear usuario', title: '¿Desbloquear al usuario «{name}»?', confirm: 'Desbloquear', text: 'Podrá volver a iniciar sesión y sus claves de API volverán a funcionar. Las sesiones cerradas no se recuperan.', done: 'Usuario «{name}» desbloqueado.', noop: 'El usuario «{name}» no estaba bloqueado.' },
+    },
+    usage: {
+      platform: 'Uso de la plataforma', project: 'Uso de «{name}»', user: 'Uso de la cuenta «{name}»', hint: 'Por mes en hora UTC. La cuenta es la del primer propietario de cada proyecto.', month: 'Mes', asOf: 'Datos del {date}.',
+      open: 'Ver el uso', openProject: 'Ver el proyecto', openUser: 'Ver el usuario', billed: 'Proyectos de la cuenta', withUsage: 'Proyectos con uso', shared: 'Proyectos compartidos', sharedHint: 'Tiene acceso a estos proyectos, pero cuentan para otra cuenta.',
+      columnsHint: 'Almacenamiento: la última medición de cada servicio, sumada.', none: 'Sin uso registrado.', sort: 'Ordenar por {name}',
+    },
+    audit: {
+      title: 'Auditoría', hint: 'Quién consultó o cambió qué, y cuándo. Lo más reciente primero.', open: 'Ver la auditoría', target: 'Proyecto o usuario', targetPlaceholder: 'ID de proyecto o de usuario', actor: 'Administrador', actorPlaceholder: 'ID del administrador', action: 'Acción',
+      changes: 'Solo cambios', all: 'Cambios y consultas', when: 'Fecha', result: 'Resultado', details: 'Detalles', none: 'No hay entradas.', more: 'Ver más', platform: 'Toda la plataforma', requestId: 'ID de la petición',
+      results: { ok: 'hecho', noop: 'sin cambios', error: 'error' },
+      actions: {
+        'project.suspend': 'Suspensión', 'project.resume': 'Reactivación', 'project.delete': 'Eliminación', 'project.plan': 'Cambio de plan', 'project.limits': 'Cambio de límites',
+        'user.ban': 'Bloqueo', 'user.unban': 'Desbloqueo', 'user.plan': 'Cambio de plan de la cuenta',
+        'user.view': 'Consulta de usuario', 'project.view': 'Consulta de proyecto', 'project.resources.view': 'Consulta de recursos', 'usage.view': 'Consulta de uso',
+      },
+      fields: { revoked_keys: 'claves revocadas', released_hosts: 'hosts liberados', closed_sessions: 'sesiones cerradas', service: 'servicio', granularity: 'detalle', from: 'desde', to: 'a', projects: 'proyectos', assigned: 'asignado', expires: 'caduca' },
+      planChange: 'plan: {from} → {to}',
+    },
+  };
+
+  function find(key) {
+    // keys with dots (audit actions) are looked up whole at the last level
+    const parts = key.split('.');
+    let o = MESSAGES;
+    for (let i = 0; i < parts.length; i++) {
+      if (o === undefined || o === null) return undefined;
+      const rest = parts.slice(i).join('.');
+      if (Object.prototype.hasOwnProperty.call(o, rest)) return o[rest];
+      o = Object.prototype.hasOwnProperty.call(o, parts[i]) ? o[parts[i]] : undefined;
+    }
+    return o;
+  }
+  const fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? vars[k] : m)) : s);
+  function t(key, vars) {
+    const v = find(key);
+    return typeof v === 'string' ? fill(v, vars) : key;
+  }
+  // plural: [one, other]
+  function tn(key, n, vars) {
+    const v = find(key);
+    return Array.isArray(v) ? fill(v[n === 1 ? 0 : 1], Object.assign({ n: XaLib.number(n) }, vars)) : key;
+  }
+  // like t, but '' when the key does not exist
+  t.maybe = (key) => { const v = find(key); return typeof v === 'string' ? v : ''; };
+  global.XaTexts = { t, tn };
+})(window);

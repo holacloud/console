@@ -32,7 +32,7 @@ func Build(staticsDir, version string) *box.B {
 
 	// Static files
 	b.Handle("GET", "/*", statics.ServeStatics(staticsDir)).
-		WithInterceptors(UIKitHeaders, IfModifiedSince())
+		WithInterceptors(UIKitHeaders, AdminHeaders, IfModifiedSince())
 
 	return b
 }

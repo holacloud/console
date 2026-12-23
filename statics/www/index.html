@@ -455,8 +455,8 @@
 </head>
 <body class="hola-page">
   <hola-shell service="console" layout="app" allow-no-project>
-  <!-- platform admins only (/auth/me platform_admin): see admin.html -->
-  <a slot="actions" id="hc-admin-link" class="hola-btn hola-btn--ghost hola-btn--sm" href="admin.html" style="display: none;">Administración</a>
+  <!-- platform admins only (/auth/me platform_admin): see xadmin/ -->
+  <a slot="actions" id="hc-admin-link" class="hola-btn hola-btn--ghost hola-btn--sm" href="xadmin/" style="display: none;">Administración</a>
   <div id="app" v-cloak>
     <div v-if="user === 'loading'" class="hola-loading hc-state" role="status">
       <span class="hola-spinner">Validando sesión…</span>
