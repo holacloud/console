@@ -129,6 +129,13 @@ test('the apps of a suspended project', () => {
   }
 });
 
+test('since when a project is deleted in Run', () => {
+  const at = '2026-12-23T04:00:00Z';
+  assert.equal(L.deletedSince([{ service: 'files', resources: [] }, { service: 'run', resources: [{ kind: 'image' }, { kind: 'container', details: { project_deleted_at: at } }] }]), at);
+  assert.equal(L.deletedSince([{ service: 'run', status: 'error' }]), '');
+  assert.equal(L.deletedSince(undefined), '');
+});
+
 test('hash routes', () => {
   const h = L.buildHash('projects', { q: 'a&b=c', state: '', p: '2' });
   assert.equal(h, '#/projects?q=a%26b%3Dc&p=2');
