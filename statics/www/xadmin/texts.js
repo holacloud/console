@@ -4,7 +4,7 @@
   'use strict';
   const MESSAGES = {
     title: 'Administración',
-    nav: { label: 'Secciones de administración', overview: 'Resumen', projects: 'Proyectos', users: 'Usuarios', plans: 'Planes', usage: 'Uso', audit: 'Auditoría', search: 'Búsqueda' },
+    nav: { label: 'Secciones de administración', overview: 'Resumen', projects: 'Proyectos', users: 'Usuarios', portal: 'Portal', plans: 'Planes', usage: 'Uso', audit: 'Auditoría', search: 'Búsqueda' },
     access: {
       signedOutTitle: 'Inicia sesión', signedOutText: 'La administración de la plataforma necesita una sesión de administrador.', login: 'Iniciar sesión',
       forbiddenTitle: 'No tienes acceso', forbiddenText: 'Esta sección es solo para administradores de la plataforma. Tu cuenta «{name}» no lo es.', backToConsole: 'Volver a la consola',
@@ -19,6 +19,7 @@
       not_supported: 'El Glue desplegado todavía no tiene esta función: hay que actualizar glue2.',
       plans_unavailable: 'Este Glue no tiene planes.',
       usage_unavailable: 'Este Glue no mide el uso.',
+      portal_changed: 'La ficha ha cambiado desde que la abriste. Ya está actualizada: revísala antes de decidir.', portal_state: 'La ficha ya no está en un estado que admita esta acción.', portal_unavailable: 'Este Glue no tiene portal.',
       conflict: 'Otro cambio se ha aplicado a la vez y este no se ha guardado. Revisa el estado actual y vuelve a intentarlo.',
       cannot_ban_admin: 'No se puede bloquear a un administrador de la plataforma.', cannot_ban_self: 'No puedes bloquearte a ti mismo.',
       system_project: 'Los proyectos de sistema no admiten esta acción.', project_deleted: 'El proyecto está eliminado.',
@@ -41,7 +42,7 @@
     attention: {
       danger: 'grave', warning: 'revisar', info: 'aviso',
       unchecked: 'No se ha podido comprobar: {source}. {error}',
-      sources: { health: 'el estado de los servicios', limits: 'los límites de los proyectos', outliers: 'el uso', overview: 'el estado de proyectos y usuarios', quotas: 'las cuotas mensuales', users: 'los usuarios', plans: 'los planes', audit: 'la auditoría' },
+      sources: { portal: 'el portal', health: 'el estado de los servicios', limits: 'los límites de los proyectos', outliers: 'el uso', overview: 'el estado de proyectos y usuarios', quotas: 'las cuotas mensuales', users: 'los usuarios', plans: 'los planes', audit: 'la auditoría' },
       source: '{service} no ha dado su consumo, así que no se sabe quién está cerca de sus límites ({detail}).',
       glue: 'Glue no está listo: {check} ({detail}).', service: 'El servicio «{service}» falla: {detail}.',
       over: 'por encima del límite', near: 'al límite o cerca', quota: 'cuota mensual (hoy no corta nada)',
@@ -137,12 +138,26 @@
       open: 'Ver el uso', openProject: 'Ver el proyecto', openUser: 'Ver el usuario', billed: 'Proyectos de la cuenta', withUsage: 'Proyectos con uso', shared: 'Proyectos compartidos', sharedHint: 'Tiene acceso a estos proyectos, pero cuentan para otra cuenta.',
       columnsHint: 'Almacenamiento: la última medición de cada servicio, sumada.', none: 'Sin uso registrado.', sort: 'Ordenar por {name}',
     },
+    portal: {
+      hint: 'Los proyectos cuyos dueños han pedido aparecer en el portal público. La primera vez hay que aprobarlos; los cambios posteriores se publican solos y quedan aquí para revisar.', site: 'Abrir el portal', open: 'Revisar', none: 'No hay fichas en este apartado.', states: 'Fichas',
+      groups: { review: 'Por revisar', published: 'Publicadas', withdrawn: 'Sin publicar', all: 'Todas' },
+      status: { pending: 'pendiente', approved: 'aprobada', rejected: 'rechazada', hidden: 'retirada' },
+      changed: 'ha cambiado', featured: 'destacada', off: 'desactivada por el dueño', invisible: 'Está aprobada, pero no se ve: el proyecto está suspendido o ya no tiene ese dominio.',
+      noImages: 'Sin imágenes', noAuthor: 'Sin autor', updated: 'Cambiada el {date}', reports: 'Denuncias', reason: 'Motivo que ve el dueño',
+      actions: { approve: 'Publicar', reject: 'Rechazar', hide: 'Retirar', review: 'Marcar como revisada', feature: 'Destacar', unfeature: 'Quitar de destacados' },
+      done: { approve: '«{name}» está aprobado.', reject: '«{name}» se ha rechazado.', hide: '«{name}» se ha retirado del portal.', review: '«{name}» está revisado.', feature: '«{name}» está destacado. El portal muestra los 3 últimos.', unfeature: '«{name}» ya no está destacado.' },
+      dialog: { reject: '¿Rechazar la ficha de «{name}»?', rejectText: 'No se publicará. El dueño puede corregirla y volver a enviarla.', hide: '¿Retirar «{name}» del portal?', hideText: 'Dejará de verse, y el dueño no podrá volver a publicarla: solo un administrador. El proyecto sigue funcionando.', reasonHint: 'Obligatorio. El dueño lo verá en su proyecto y queda en la auditoría.' },
+      reasons: { scam: 'engaño o suplantación', illegal: 'ilegal o dañino', broken: 'no funciona', other: 'otro motivo' },
+      categories: { games: 'Juegos', tools: 'Herramientas', productivity: 'Productividad', education: 'Educación', music: 'Música y audio', art: 'Arte y diseño', data: 'Datos', ai: 'IA', dev: 'Desarrollo', social: 'Social', business: 'Negocios', other: 'Otros' },
+      attention: { reported: ['{n} proyecto denunciado', '{n} proyectos denunciados'], pending: ['{n} ficha espera tu aprobación', '{n} fichas esperan tu aprobación'], changed: ['{n} ficha publicada ha cambiado', '{n} fichas publicadas han cambiado'] },
+    },
     audit: {
       title: 'Auditoría', hint: 'Quién consultó o cambió qué, y cuándo. Lo más reciente primero.', open: 'Ver la auditoría', target: 'Proyecto o usuario', targetPlaceholder: 'ID de proyecto o de usuario', actor: 'Administrador', actorPlaceholder: 'ID del administrador', action: 'Acción',
       changes: 'Solo cambios', all: 'Cambios y consultas', when: 'Fecha', result: 'Resultado', details: 'Detalles', none: 'No hay entradas.', more: 'Ver más', platform: 'Toda la plataforma', requestId: 'ID de la petición',
       results: { ok: 'hecho', noop: 'sin cambios', error: 'error' },
       actions: {
         'project.suspend': 'Suspensión', 'project.resume': 'Reactivación', 'project.delete': 'Eliminación', 'project.plan': 'Cambio de plan', 'project.limits': 'Cambio de límites',
+        'portal.approve': 'Portal: publicación', 'portal.reject': 'Portal: rechazo', 'portal.hide': 'Portal: retirada', 'portal.review': 'Portal: revisión', 'portal.feature': 'Portal: destacado', 'portal.unfeature': 'Portal: quitar de destacados',
         'user.ban': 'Bloqueo', 'user.unban': 'Desbloqueo', 'user.plan': 'Cambio de plan de la cuenta',
         'user.view': 'Consulta de usuario', 'project.view': 'Consulta de proyecto', 'project.resources.view': 'Consulta de recursos', 'usage.view': 'Consulta de uso',
       },

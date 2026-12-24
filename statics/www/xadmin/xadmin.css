@@ -97,3 +97,7 @@
   .xa-filters > * { flex: 1 1 100%; }
   .xa-actions .hola-spacer { flex-basis: 100%; }
 }
+
+.xa-shots { display: flex; gap: var(--hola-space-2); overflow-x: auto; }
+.xa-shots a { flex: none; }
+.xa-shots img { display: block; height: 130px; width: 208px; object-fit: cover; object-position: top; border-radius: var(--hola-radius-md, 6px); background: var(--hola-color-surface-2); }

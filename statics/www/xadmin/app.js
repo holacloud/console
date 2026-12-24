@@ -48,9 +48,9 @@
   const slot = () => ({ data: null, error: '', missing: false, loading: false, seq: 0 });
   const SECTIONS = [
     { id: 'overview', href: '#/' }, { id: 'projects', href: '#/projects' }, { id: 'users', href: '#/users' },
-    { id: 'plans', href: '#/plans' }, { id: 'usage', href: '#/usage' }, { id: 'audit', href: '#/audit' },
+    { id: 'portal', href: '#/portal' }, { id: 'plans', href: '#/plans' }, { id: 'usage', href: '#/usage' }, { id: 'audit', href: '#/audit' },
   ];
-  const AUDIT_ACTIONS = ['project.plan', 'project.limits', 'project.suspend', 'project.resume', 'project.delete', 'user.plan', 'user.ban', 'user.unban', 'project.view', 'project.resources.view', 'user.view', 'usage.view'];
+  const AUDIT_ACTIONS = ['portal.approve', 'portal.reject', 'portal.hide', 'portal.review', 'portal.feature', 'portal.unfeature', 'project.plan', 'project.limits', 'project.suspend', 'project.resume', 'project.delete', 'user.plan', 'user.ban', 'user.unban', 'project.view', 'project.resources.view', 'user.view', 'usage.view'];
   const PROJECT_STATES = {
     '': { deleted: 'exclude', system: 'exclude' }, suspended: { deleted: 'exclude', suspended: 'only' },
     deleted: { deleted: 'only' }, system: { system: 'only' }, all: {},
@@ -68,7 +68,7 @@
     switch (a) {
       case 'projects': return Object.assign(r, b ? { name: 'project', id: b } : { name: 'projects' });
       case 'users': return Object.assign(r, b ? { name: 'user', id: b } : { name: 'users' });
-      case 'plans': case 'search': return Object.assign(r, { name: a });
+      case 'plans': case 'search': case 'portal': return Object.assign(r, { name: a });
       case 'audit': return Object.assign(r, { name: a, id: b || '' });
       case 'usage': return Object.assign(r, { name: a }, (b === 'project' || b === 'user') && c ? { scope: b, id: c } : {});
     }
@@ -238,10 +238,10 @@
         s: {
           overview: slot(), health: slot(), limits: slot(), outliers: slot(), catalog: slot(),
           projects: slot(), users: slot(), project: slot(), projectPlan: slot(), resources: slot(),
-          user: slot(), userPlan: slot(), month: slot(), days: slot(), audit: slot(),
+          user: slot(), userPlan: slot(), month: slot(), days: slot(), audit: slot(), portal: slot(),
         },
         overviewAt: null, attentionAll: false, raisedAll: false,
-        searchText: '', filterText: '', auditForm: { target: '', actor: '', action: '' }, auditMore: false,
+        searchText: '', filterText: '', auditForm: { target: '', actor: '', action: '' }, auditMore: false, portalBusy: '',
         usageSort: 'requests', usageFilter: '',
         dialog: null, notice: null, timer: null,
       };
@@ -267,9 +267,18 @@
       },
       attention() {
         const { health, limits, outliers, overview } = this.s;
-        return L.attention({ health, limits, outliers, overview }, Date.now()).map(attentionRow);
+        return L.portalAttention(this.s.portal).map(portalRow).concat(L.attention({ health, limits, outliers, overview }, Date.now()).map(attentionRow));
       },
       attentionShown() { return this.attentionAll ? this.attention : this.attention.slice(0, this.ATTENTION); },
+      // --- portal
+      portalURL() { const d = this.s.portal.data; return d ? L.hostURL(d.host, location) : null; },
+      portalStates() {
+        const items = (this.s.portal.data && this.s.portal.data.items) || [];
+        return ['review', 'published', 'withdrawn', 'all'].map((id) => ({ id, n: items.filter((e) => id === 'all' || L.portalGroup(e) === id).length }));
+      },
+      portalState() { return ['published', 'withdrawn', 'all'].includes(this.route.q.state) ? this.route.q.state : 'review'; },
+      portalItems() { return this.s.portal.data.items.filter((e) => this.portalState === 'all' || L.portalGroup(e) === this.portalState); },
+
       raisedLimits() { return this.s.overview.data.raised.filter((r) => L.isAbove(r.plan, r.value)); },
       raisedShown() { const r = this.raisedLimits; return this.raisedAll ? r : r.slice(0, this.ATTENTION); },
 
@@ -556,6 +565,7 @@
             this.fetch('projects', '/projects?' + new URLSearchParams({ q: r.q.q, limit: 10 }));
             this.fetch('users', '/users?' + new URLSearchParams({ q: r.q.q, limit: 10 }));
             break;
+          case 'portal': this.fetch('portal', '/portal', true); break;
           case 'project': this.loadProject(); break;
           case 'user': this.loadUser(); break;
           case 'usage': this.loadUsage(); break;
@@ -575,7 +585,7 @@
       loadOverview() {
         // limits is shared with the project and user pages: other scope
         const keep = !!this.s.limits.data && this.s.limits.data.scope === 'platform';
-        const all = [this.fetch('overview', '/overview', true), this.fetch('health', '/health', true), this.fetch('limits', '/limits', keep), this.fetch('outliers', '/usage/outliers', true)];
+        const all = [this.fetch('overview', '/overview', true), this.fetch('health', '/health', true), this.fetch('limits', '/limits', keep), this.fetch('outliers', '/usage/outliers', true), this.fetch('portal', '/portal', true)];
         Promise.all(all).then(() => { this.overviewAt = new Date(); });
       },
       loadProject() {
@@ -753,6 +763,26 @@
           text: t('plan.resetDialog.text', { from: L.limitText(r.limit, r.unit), to: L.limitText(r.plan, r.unit), name: x.name }),
         }));
       },
+      // --- portal
+      portalImage(e, img) { return '/v1/admin/portal/' + enc(e.project_id) + '/images/' + enc(img.id); },
+      portalActions(e) { return L.portalActions(e); },
+      portalReports(e) { return Object.keys(e.reports).sort().map((k) => t('portal.reasons.' + k) + ': ' + L.number(e.reports[k])).join(', '); },
+      portalAct(e, op) {
+        const name = e.title || e.project_name;
+        if (op === 'reject' || op === 'hide') {
+          this.open({ kind: 'portal', op, id: e.project_id, name, version: e.version, danger: op === 'hide', title: t('portal.dialog.' + op, { name }), text: t('portal.dialog.' + op + 'Text'), hint: t('portal.dialog.reasonHint'), submit: t('portal.actions.' + op) });
+          return;
+        }
+        this.portalBusy = e.project_id;
+        call('POST', '/portal/' + enc(e.project_id) + '/' + op, { version: e.version }).then(() => {
+          this.notice = { kind: 'ok', text: t('portal.done.' + op, { name }) };
+        }, (err) => {
+          const lost = accessLost(err);
+          if (lost) this.state = lost;
+          this.notice = { kind: 'error', text: errorText(err) };
+        }).finally(() => { this.portalBusy = ''; this.load(); });
+      },
+
       raiseError(r) {
         const v = rowValue(r);
         if (v === undefined || v === null) return '';
@@ -765,7 +795,7 @@
         if (!d || d.busy) return;
         d.tried = true;
         if (!d.reason.trim() || !this.confirmOK) return;
-        const base = (d.scope === 'project' ? '/projects/' : '/users/') + enc(d.id);
+        const base = d.kind === 'portal' ? '/portal/' + enc(d.id) : (d.scope === 'project' ? '/projects/' : '/users/') + enc(d.id);
         const body = { reason: d.reason.trim() };
         let path, done;
         switch (d.kind) {
@@ -779,6 +809,11 @@
             }) + appsText(res.apps, op !== 'resume');
             break;
           }
+          case 'portal':
+            path = base + '/' + d.op;
+            body.version = d.version;
+            done = () => t('portal.done.' + d.op, { name: d.name });
+            break;
           case 'plan':
             if (d.plan === d.current) return;
             path = base + '/plan';
@@ -838,6 +873,12 @@
     }
     const at = new Date();
     return new Date(at.getFullYear(), at.getMonth(), at.getDate() + Number(d.expiry), 23, 59, 59).getTime();
+  }
+
+  // item of XaLib.portalAttention -> what a row shows
+  function portalRow(a) {
+    if (a.error) return { level: 'warning', badge: 'hola-badge--warning', lines: [t('attention.unchecked', { source: t('attention.sources.portal'), error: a.error })] };
+    return { level: a.level, badge: a.level === 'warning' ? 'hola-badge--warning' : 'hola-badge--info', name: t('nav.portal'), nameHref: '#/portal', lines: [tn('portal.attention.' + a.kind, a.n)], href: '#/portal', link: t('portal.open') };
   }
 
   // item of XaLib.attention -> what a row shows
