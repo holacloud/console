@@ -129,11 +129,8 @@ test('the apps of a suspended project', () => {
   }
 });
 
-test('since when a project is deleted in Run', () => {
-  const at = '2026-12-23T04:00:00Z';
-  assert.equal(L.deletedSince([{ service: 'files', resources: [] }, { service: 'run', resources: [{ kind: 'image' }, { kind: 'container', details: { project_deleted_at: at } }] }]), at);
-  assert.equal(L.deletedSince([{ service: 'run', status: 'error' }]), '');
-  assert.equal(L.deletedSince(undefined), '');
+test('restoring a project starts its apps, deleting it stops them', () => {
+  assert.deepEqual(['suspend', 'delete', 'resume', 'restart', 'restore'].map(L.stopsApps), [true, true, false, false, false]);
 });
 
 test('hash routes', () => {

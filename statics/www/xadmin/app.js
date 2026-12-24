@@ -50,7 +50,7 @@
     { id: 'overview', href: '#/' }, { id: 'projects', href: '#/projects' }, { id: 'users', href: '#/users' },
     { id: 'portal', href: '#/portal' }, { id: 'plans', href: '#/plans' }, { id: 'usage', href: '#/usage' }, { id: 'audit', href: '#/audit' },
   ];
-  const AUDIT_ACTIONS = ['portal.approve', 'portal.reject', 'portal.hide', 'portal.review', 'portal.feature', 'portal.unfeature', 'project.plan', 'project.limits', 'project.suspend', 'project.resume', 'project.delete', 'user.plan', 'user.ban', 'user.unban', 'project.view', 'project.resources.view', 'user.view', 'usage.view'];
+  const AUDIT_ACTIONS = ['portal.approve', 'portal.reject', 'portal.hide', 'portal.review', 'portal.feature', 'portal.unfeature', 'project.plan', 'project.limits', 'project.suspend', 'project.resume', 'project.delete', 'project.restore', 'project.purge', 'user.plan', 'user.ban', 'user.unban', 'project.view', 'project.resources.view', 'user.view', 'usage.view'];
   const PROJECT_STATES = {
     '': { deleted: 'exclude', system: 'exclude' }, suspended: { deleted: 'exclude', suspended: 'only' },
     deleted: { deleted: 'only' }, system: { system: 'only' }, all: {},
@@ -336,7 +336,7 @@
         const r = this.projectLimits && this.projectLimits.limits.find((x) => x.key === 'run.max_containers');
         return this.runApps ? this.runApps.active : (r && r.own) || 0;
       },
-      deletedSince() { return L.deletedSince(this.services); },
+      deletion() { return this.project.deletion || { state: 'restorable', by: {} }; },
       runApps() { return this.projectLimits && this.projectLimits.apps; },
       configLists() {
         return [{ id: 'config', title: t('config.title'), none: t('config.none'), items: this.project.config },
@@ -800,13 +800,13 @@
         let path, done;
         switch (d.kind) {
           case 'action': {
-            const op = { cleanup: 'delete', restart: 'resume' }[d.op] || d.op;
+            const op = { restart: 'resume' }[d.op] || d.op;
             path = base + '/' + op;
             // Glue asks for the name or the id: typed by the person only where it cannot be undone
             if (op === 'delete' || op === 'suspend' || op === 'ban') body.confirm = d.typeName ? d.confirm.trim() : d.id;
             done = (res) => t('actions.' + d.op + (res.changed ? '.done' : '.noop'), {
-              name: d.name, keys: tn('actions.keysCount', res.revoked_keys || 0), hosts: tn('actions.hostsCount', (res.released_hosts || []).length), sessions: tn('actions.sessionsCount', res.closed_sessions || 0),
-            }) + appsText(res.apps, op !== 'resume');
+              name: d.name, sessions: tn('actions.sessionsCount', res.closed_sessions || 0),
+            }) + (res.lost_hosts && res.lost_hosts.length ? ' ' + t('actions.lostHosts', { hosts: res.lost_hosts.join(', ') }) : '') + appsText(res.apps, L.stopsApps(op));
             break;
           }
           case 'portal':
@@ -839,7 +839,7 @@
         d.error = '';
         call('POST', path, body).then((res) => {
           this.closeDialog();
-          this.notice = { kind: L.appsLevel(res.apps, d.op !== 'resume' && d.op !== 'restart'), text: done(res), items: ((res.apps && res.apps.items) || []).filter((i) => i.error) };
+          this.notice = { kind: res.lost_hosts && res.lost_hosts.length ? 'warning' : L.appsLevel(res.apps, L.stopsApps(d.op)), text: done(res), items: ((res.apps && res.apps.items) || []).filter((i) => i.error) };
           this.load();
         }, (err) => {
           d.busy = false;
