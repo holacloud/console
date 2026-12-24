@@ -296,17 +296,13 @@
     ].filter((p) => p.n > 0);
     return parts.length ? parts : [{ key: suspending ? 'noneStopped' : 'noneStarted' }];
   }
-  // since when Run knows that the project is deleted ('' without apps there)
-  function deletedSince(services) {
-    const run = (services || []).find((s) => s.service === 'run');
-    const r = ((run && run.resources) || []).find((x) => x.details && x.details.project_deleted_at);
-    return r ? r.details.project_deleted_at : '';
-  }
+  // whether an action on a project stops its apps (or else starts them)
+  function stopsApps(op) { return !['resume', 'restart', 'restore'].includes(op); }
   // kind of the notice: a warning when the apps are not as the action says
   function appsLevel(apps, suspending) {
     return appsParts(apps, suspending).some((p) => ['unsupported', 'error', 'notStopped', 'notStarted'].includes(p.key)) ? 'warning' : 'ok';
   }
 
-  return { deletedSince, appsParts, appsLevel, LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, generous, sameValue, auditChange, planEffects, shortResource, ratio, uselessRaises, attention, portalGroup, portalActions, portalAttention, parseHash, buildHash, safeURL, hostURL, date, day,
+  return { stopsApps, appsParts, appsLevel, LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, generous, sameValue, auditChange, planEffects, shortResource, ratio, uselessRaises, attention, portalGroup, portalActions, portalAttention, parseHash, buildHash, safeURL, hostURL, date, day,
     number: (n) => num.format(n), percent: (n) => pct.format(n) };
 });

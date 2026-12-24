@@ -267,7 +267,11 @@
               <p>{{ tn('projects.resumeFailed', runApps.resume_failed) }}</p>
               <p><button class="hola-btn hola-btn--sm" type="button" @click="openAction('restart')">{{ t('actions.restart.button') }}</button></p>
             </div>
-            <div v-if="project.deleted" class="hola-alert hola-alert--danger"><p><strong>{{ t('projects.deletedTitle') }}</strong> {{ t('projects.deletedEffects') }}</p><p v-if="deletedSince">{{ t('projects.deletedApps', { date: date(deletedSince) }) }}</p></div>
+            <div v-if="project.deleted" class="hola-alert hola-alert--danger">
+              <p><strong>{{ t('projects.deletedTitle') }}</strong> {{ t('projects.deletedStates.' + deletion.state) }}</p>
+              <p v-if="deletion.purge_at && deletion.state === 'restorable'">{{ t('projects.purgeAt', { date: date(deletion.purge_at) }) }}</p>
+              <p v-if="deletion.at">{{ t(deletion.admin ? 'projects.deletedByAdmin' : 'projects.deletedByOwner', { by: deletion.by.id ? person(deletion.by) : '—', date: date(deletion.at) }) }}</p>
+            </div>
             <dl class="xa-dl">
               <dt>{{ t('common.id') }}</dt><dd class="hola-mono">{{ project.id }}</dd>
               <dt>{{ t('projects.owners') }}</dt>
@@ -283,7 +287,7 @@
                 <button v-if="!project.deleted && !project.suspended" class="hola-btn hola-btn--sm" type="button" @click="openAction('suspend')">{{ t('actions.suspend.button') }}</button>
                 <button v-if="!project.deleted && project.suspended" class="hola-btn hola-btn--sm hola-btn--primary" type="button" @click="openAction('resume')">{{ t('actions.resume.button') }}</button>
                 <button v-if="!project.deleted" class="hola-btn hola-btn--sm hola-btn--danger-outline" type="button" @click="openAction('delete')">{{ t('actions.delete.button') }}</button>
-                <button v-else class="hola-btn hola-btn--sm" type="button" @click="openAction('cleanup')">{{ t('actions.cleanup.button') }}</button>
+                <button v-if="project.deleted && deletion.state === 'restorable'" class="hola-btn hola-btn--sm hola-btn--primary" type="button" @click="openAction('restore')">{{ t('actions.restore.button') }}</button>
               </template>
               <span v-else class="hola-hint" style="margin: 0;">{{ t('actions.systemProtected') }}</span>
               <span class="hola-spacer"></span>
@@ -600,7 +604,7 @@
               <tbody>
                 <tr v-for="e in s.audit.data.items" :key="e.id">
                   <td class="xa-nowrap" :title="e.request_id ? t('audit.requestId') + ': ' + e.request_id : null">{{ date(e.time) }}</td>
-                  <td :data-label="t('audit.actor')"><a :href="hash('users/' + enc(e.actor))">{{ e.actor_nick || e.actor }}</a></td>
+                  <td :data-label="t('audit.actor')"><span v-if="e.actor.startsWith('service:')">{{ e.actor_nick || e.actor }}</span><a v-else :href="hash('users/' + enc(e.actor))">{{ e.actor_nick || e.actor }}</a></td>
                   <td>{{ auditAction(e.action) }}
                     <div v-for="d in auditDetails(e)" :key="d" class="hola-small">{{ d }}</div>
                     <div v-if="e.reason" class="hola-small hola-muted xa-pre">{{ t('common.reason') }}: {{ e.reason }}</div></td>
