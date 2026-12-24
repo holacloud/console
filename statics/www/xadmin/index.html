@@ -500,7 +500,7 @@
             <p class="hola-small hola-muted" style="margin: 0;">
               <a :href="hostURL(e.host) + e.path" target="_blank" rel="noopener noreferrer">{{ e.host }}{{ e.path }}</a> ·
               {{ e.categories.map((c) => t('portal.categories.' + c)).join(', ') }} · {{ e.author || t('portal.noAuthor') }}<template v-if="!e.images.length"> · {{ t('portal.noImages') }}</template> ·
-              {{ t('common.project') }}: <a :href="hash('projects/' + enc(e.project_id))">{{ e.project_name }}</a> · {{ t('portal.updated', { date: date(nanos(e.updated_at)) }) }}</p>
+              {{ t('common.project') }}: <a :href="hash('projects/' + enc(e.project_id))">{{ e.project_name }}</a> · {{ t('portal.updated', { date: date(nanos(e.updated_at)) }) }}<template v-if="e.visitors"> · {{ t('portal.visitors', { week: number(e.visitors.week), month: number(e.visitors.month) }) }}</template></p>
             <div class="xa-actions">
               <button v-for="(op, i) in portalActions(e)" :key="op" :class="['hola-btn', 'hola-btn--sm', i === 0 && (op === 'approve' || op === 'review') ? 'hola-btn--primary' : op === 'hide' ? 'hola-btn--danger-outline' : '']" type="button" :disabled="portalBusy === e.project_id" @click="portalAct(e, op)">{{ t('portal.actions.' + op) }}</button>
             </div>

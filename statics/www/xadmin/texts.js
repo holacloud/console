@@ -139,7 +139,7 @@
       columnsHint: 'Almacenamiento: la última medición de cada servicio, sumada.', none: 'Sin uso registrado.', sort: 'Ordenar por {name}',
     },
     portal: {
-      hint: 'Los proyectos cuyos dueños han pedido aparecer en el portal público. La primera vez hay que aprobarlos; los cambios posteriores se publican solos y quedan aquí para revisar.', site: 'Abrir el portal', open: 'Revisar', none: 'No hay fichas en este apartado.', states: 'Fichas',
+      hint: 'Los proyectos cuyos dueños han pedido aparecer en el portal público. La primera vez hay que aprobarlos; los cambios posteriores se publican solos y quedan aquí para revisar.', site: 'Abrir el portal', open: 'Revisar', none: 'No hay fichas en este apartado.', visitors: 'Visitantes: {week} en 7 días, {month} en 30', states: 'Fichas',
       groups: { review: 'Por revisar', published: 'Publicadas', withdrawn: 'Sin publicar', all: 'Todas' },
       status: { pending: 'pendiente', approved: 'aprobada', rejected: 'rechazada', hidden: 'retirada' },
       changed: 'ha cambiado', featured: 'destacada', off: 'desactivada por el dueño', invisible: 'Está aprobada, pero no se ve: el proyecto está suspendido o ya no tiene ese dominio.',
