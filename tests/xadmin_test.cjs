@@ -168,3 +168,22 @@ test('no HTML is built from data', () => {
     assert.doesNotMatch(fs.readFileSync(path.join(www, f), 'utf8'), /v-html|innerHTML|insertAdjacentHTML|document\.write/, f);
   }
 });
+
+test('portal: what an entry needs', () => {
+  const e = (o) => Object.assign({ enabled: true, status: 'approved', visible: true, changed: false, featured_at: 0, reports: {} }, o);
+  assert.equal(L.portalGroup(e({ status: 'pending' })), 'review');
+  assert.equal(L.portalGroup(e({ status: 'pending', enabled: false })), 'withdrawn');
+  assert.equal(L.portalGroup(e({})), 'published');
+  assert.equal(L.portalGroup(e({ changed: true })), 'review');
+  assert.equal(L.portalGroup(e({ reports: { scam: 1 } })), 'review');
+  assert.equal(L.portalGroup(e({ status: 'hidden' })), 'withdrawn');
+  assert.deepEqual(L.portalActions(e({ status: 'pending' })), ['approve', 'reject']);
+  assert.deepEqual(L.portalActions(e({ status: 'hidden' })), ['approve']);
+  assert.deepEqual(L.portalActions(e({ changed: true, featured_at: 5 })), ['review', 'unfeature', 'hide']);
+  const items = [e({ reports: { broken: 2 } }), e({ status: 'pending' }), e({ status: 'pending', enabled: false }), e({ changed: true })];
+  assert.deepEqual(L.portalAttention({ data: { items } }).map((a) => a.kind + a.n), ['reported1', 'pending1', 'changed1']);
+  for (const a of ['approve', 'reject', 'hide', 'review', 'feature', 'unfeature']) {
+    for (const g of ['actions', 'done']) assert.notEqual(texts.t('portal.' + g + '.' + a), 'portal.' + g + '.' + a);
+    assert.notEqual(texts.t('audit.actions.portal.' + a), 'audit.actions.portal.' + a);
+  }
+});

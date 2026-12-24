@@ -166,6 +166,30 @@
    * {data, error}: a source that failed is an item itself, so an empty list
    * always means that everything was checked.
    *   {level, kind, ...data for the text} */
+  // --- portal: what an entry of /v1/admin/portal needs from an admin
+  function portalGroup(e) {
+    if (e.status === 'pending') return e.enabled ? 'review' : 'withdrawn';
+    if (e.status === 'approved') return e.changed || Object.keys(e.reports || {}).length ? 'review' : e.enabled ? 'published' : 'withdrawn';
+    return 'withdrawn';
+  }
+  function portalActions(e) {
+    if (e.status === 'pending') return ['approve', 'reject'];
+    if (e.status !== 'approved') return ['approve'];
+    const out = [];
+    if (e.changed || Object.keys(e.reports || {}).length) out.push('review');
+    if (e.visible || e.featured_at) out.push(e.featured_at ? 'unfeature' : 'feature');
+    return out.concat('hide');
+  }
+  function portalAttention(slot) {
+    if (slot.error) return [{ error: slot.error }];
+    const items = (slot.data && slot.data.items) || [], out = [];
+    const add = (level, kind, list) => { if (list.length) out.push({ level, kind, n: list.length }); };
+    add('warning', 'reported', items.filter((e) => Object.keys(e.reports || {}).length));
+    add('info', 'pending', items.filter((e) => e.status === 'pending' && e.enabled));
+    add('info', 'changed', items.filter((e) => e.status === 'approved' && e.changed));
+    return out;
+  }
+
   function attention(src, now) {
     const out = [];
     const failed = (kind, s) => { if (s.error) out.push({ level: 'warning', kind: 'unchecked', source: kind, error: s.error }); };
@@ -283,6 +307,6 @@
     return appsParts(apps, suspending).some((p) => ['unsupported', 'error', 'notStopped', 'notStarted'].includes(p.key)) ? 'warning' : 'ok';
   }
 
-  return { deletedSince, appsParts, appsLevel, LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, generous, sameValue, auditChange, planEffects, shortResource, ratio, uselessRaises, attention, parseHash, buildHash, safeURL, hostURL, date, day,
+  return { deletedSince, appsParts, appsLevel, LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, generous, sameValue, auditChange, planEffects, shortResource, ratio, uselessRaises, attention, portalGroup, portalActions, portalAttention, parseHash, buildHash, safeURL, hostURL, date, day,
     number: (n) => num.format(n), percent: (n) => pct.format(n) };
 });

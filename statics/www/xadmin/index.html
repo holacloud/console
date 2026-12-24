@@ -475,6 +475,39 @@
         </template>
       </div>
 
+      <!-- portal -->
+      <div v-else-if="route.name === 'portal'">
+        <p class="hola-hint" style="margin-top: 0;">{{ t('portal.hint') }} <a v-if="portalURL" :href="portalURL" target="_blank" rel="noopener">{{ t('portal.site') }}</a></p>
+        <div class="xa-chips" role="group" :aria-label="t('portal.states')" style="margin-bottom: var(--hola-space-4);">
+          <button v-for="g in portalStates" :key="g.id" :class="['hola-btn', 'hola-btn--sm', portalState === g.id ? 'hola-btn--primary' : '']" type="button" :aria-pressed="portalState === g.id ? 'true' : 'false'" @click="setQuery({ state: g.id === 'review' ? '' : g.id })">{{ t('portal.groups.' + g.id) }} ({{ number(g.n) }})</button>
+        </div>
+        <xa-load :of="s.portal" @retry="load"></xa-load>
+        <div v-if="s.portal.data" class="xa-stack">
+          <p v-if="!portalItems.length" class="hola-muted">{{ t('portal.none') }}</p>
+          <article v-for="e in portalItems" :key="e.project_id" class="hola-card"><div class="hola-card__body hola-stack">
+            <div class="hola-row">
+              <h2 style="margin: 0; font-size: var(--hola-text-lg);">{{ e.title || e.project_name }}</h2>
+              <span :class="['hola-badge', { pending: 'hola-badge--warning', approved: 'hola-badge--success', rejected: '', hidden: 'hola-badge--danger' }[e.status]]">{{ t('portal.status.' + e.status) }}</span>
+              <span v-if="e.changed" class="hola-badge hola-badge--warning">{{ t('portal.changed') }}</span>
+              <span v-if="e.featured_at" class="hola-badge hola-badge--info">{{ t('portal.featured') }}</span>
+              <span v-if="!e.enabled" class="hola-badge">{{ t('portal.off') }}</span>
+            </div>
+            <p style="margin: 0;">{{ e.description }}</p>
+            <div v-if="e.images.length" class="xa-shots"><a v-for="i in e.images" :key="i.id" :href="portalImage(e, i)" target="_blank" rel="noopener"><img :src="portalImage(e, i)" alt="" loading="lazy" /></a></div>
+            <p v-if="e.reports && Object.keys(e.reports).length" class="hola-alert hola-alert--danger"><strong>{{ t('portal.reports') }}.</strong> {{ portalReports(e) }}</p>
+            <p v-if="e.enabled && e.status === 'approved' && !e.visible" class="hola-alert hola-alert--warning">{{ t('portal.invisible') }}</p>
+            <p v-if="e.reason" class="hola-small" style="margin: 0;"><strong>{{ t('portal.reason') }}:</strong> {{ e.reason }}</p>
+            <p class="hola-small hola-muted" style="margin: 0;">
+              <a :href="hostURL(e.host) + e.path" target="_blank" rel="noopener noreferrer">{{ e.host }}{{ e.path }}</a> ·
+              {{ e.categories.map((c) => t('portal.categories.' + c)).join(', ') }} · {{ e.author || t('portal.noAuthor') }}<template v-if="!e.images.length"> · {{ t('portal.noImages') }}</template> ·
+              {{ t('common.project') }}: <a :href="hash('projects/' + enc(e.project_id))">{{ e.project_name }}</a> · {{ t('portal.updated', { date: date(nanos(e.updated_at)) }) }}</p>
+            <div class="xa-actions">
+              <button v-for="(op, i) in portalActions(e)" :key="op" :class="['hola-btn', 'hola-btn--sm', i === 0 && (op === 'approve' || op === 'review') ? 'hola-btn--primary' : op === 'hide' ? 'hola-btn--danger-outline' : '']" type="button" :disabled="portalBusy === e.project_id" @click="portalAct(e, op)">{{ t('portal.actions.' + op) }}</button>
+            </div>
+          </div></article>
+        </div>
+      </div>
+
       <!-- plans -->
       <div v-else-if="route.name === 'plans'">
         <p class="hola-hint" style="margin-top: 0;">{{ t('plans.hint') }}</p>
@@ -598,7 +631,7 @@
           </template>
         </template>
 
-        <template v-else-if="dialog.kind === 'reset'"><p>{{ dialog.text }}</p></template>
+        <template v-else-if="dialog.kind === 'reset' || dialog.kind === 'portal'"><p>{{ dialog.text }}</p></template>
 
         <template v-else-if="dialog.kind === 'plan'">
           <div class="hola-field">
@@ -667,7 +700,7 @@
         <div class="hola-field">
           <label class="hola-label" for="dlg-reason">{{ t('actions.reasonLabel') }}</label>
           <textarea id="dlg-reason" ref="reason" class="hola-textarea" v-model="dialog.reason" maxlength="500" required :aria-invalid="dialog.tried && !dialog.reason.trim() ? 'true' : null" aria-describedby="dlg-reason-hint"></textarea>
-          <p id="dlg-reason-hint" class="hola-hint">{{ t('actions.reasonHint') }}</p>
+          <p id="dlg-reason-hint" class="hola-hint">{{ dialog.hint || t('actions.reasonHint') }}</p>
           <p v-if="dialog.tried && !dialog.reason.trim()" class="hola-error-text">{{ t('actions.reasonRequired') }}</p>
         </div>
         <div v-if="dialog.typeName" class="hola-field">
