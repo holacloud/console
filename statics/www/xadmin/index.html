@@ -129,6 +129,22 @@
               <div v-if="!s.overview.data.suspended.length && !s.overview.data.banned.length" class="xa-row hola-muted">{{ t('overview.noRestricted') }}</div>
             </div>
           </section>
+          <section v-if="servers.length || lostServers.length" aria-labelledby="ov-servers">
+            <h2 id="ov-servers" class="xa-head">{{ t('servers.title') }}</h2>
+            <div class="hola-card">
+              <div v-for="n in servers" :key="n.id" class="xa-row">
+                <div class="xa-row__main"><strong>{{ n.id }}</strong>
+                  <span v-if="n.main" class="hola-badge" :title="t('servers.mainHint')">{{ t('servers.main') }}</span>
+                  <span class="hola-muted hola-small xa-aside">{{ tn('servers.projects', n.projects) }}</span></div>
+                <span v-if="n.new_projects" class="hola-badge hola-badge--info">{{ t('servers.isNew') }}</span>
+                <button v-else class="hola-btn hola-btn--sm" type="button" :aria-label="t('servers.sendNew') + ': ' + n.id" @click="openNew(n)">{{ t('servers.sendNew') }}</button>
+              </div>
+              <div v-for="x in lostServers" :key="x.id" class="xa-row"><div class="xa-row__main"><strong>{{ x.id }}</strong>
+                <span class="hola-small xa-aside">{{ t('servers.unknown', { n: tn('servers.projects', x.n) }) }}</span></div>
+                <span class="hola-badge hola-badge--danger">{{ t('overview.down') }}</span></div>
+            </div>
+            <p class="hola-hint">{{ t('servers.hint') }}</p>
+          </section>
           <section aria-labelledby="ov-services">
             <h2 id="ov-services" class="xa-head">{{ t('overview.services') }}</h2>
             <xa-load :of="s.health" @retry="loadOverview"></xa-load>
@@ -138,9 +154,10 @@
                   <span class="hola-muted hola-small xa-aside">{{ s.health.data.glue.version }}</span></div>
                 <span :class="['hola-badge', s.health.data.glue.ready ? 'hola-badge--success' : 'hola-badge--danger']">{{ s.health.data.glue.ready ? t('overview.ready') : t('overview.notReady') }}</span>
               </div>
-              <div v-for="x in s.health.data.services" :key="x.id" class="xa-row">
+              <div v-for="x in s.health.data.services" :key="x.id + '@' + (x.node || '')" class="xa-row">
                 <div class="xa-row__main">
                   <a v-if="x.project" :href="hash('projects/' + enc(x.project))"><strong>{{ service(x.id) }}</strong></a><strong v-else>{{ service(x.id) }}</strong>
+                  <span v-if="x.node && serverOf(x)" class="hola-badge">{{ serverOf(x) }}</span>
                   <span class="hola-muted hola-small xa-aside">{{ x.host }}<template v-if="x.version"> · {{ x.version }}</template></span>
                 </div>
                 <span v-if="x.status === 'up'" class="hola-muted hola-small xa-row__side">{{ t('overview.ms', { n: number(x.latency_ms) }) }}</span>
@@ -278,6 +295,8 @@
               <dd><span class="xa-chips"><a v-for="(o, i) in project.owners" :key="o.id" class="hola-badge" :href="hash('users/' + enc(o.id))">{{ o.nick || o.id }}<template v-if="i === 0 && project.owners.length > 1"> ({{ t('projects.billedTo') }})</template></a><span v-if="!project.owners.length">—</span></span></dd>
               <dt>{{ t('projects.hosts') }}</dt>
               <dd><template v-for="(h, i) in project.hosts" :key="h"><template v-if="i"> · </template><a v-if="hostURL(h) && !project.deleted" :href="hostURL(h)" target="_blank" rel="noopener noreferrer">{{ h }}</a><span v-else>{{ h }}</span></template><span v-if="!project.hosts.length">—</span></dd>
+              <template v-if="servers.length && project.node && !project.system"><dt>{{ t('servers.one') }}</dt>
+              <dd>{{ project.node }} <button v-if="!project.deleted" class="hola-btn hola-btn--ghost hola-btn--sm" type="button" @click="openNode">{{ t('servers.move.button') }}</button></dd></template>
               <dt>{{ t('common.created') }}</dt><dd>{{ date(project.created) }}</dd>
               <dt>{{ t('projects.auth') }}</dt><dd>{{ project.auth_enabled ? t('common.yes') : t('common.no') }}</dd>
               <dt>{{ t('projects.apiKeysEnabled') }}</dt><dd>{{ project.api_keys_enabled ? t('common.yes') : t('common.no') }}</dd>
@@ -635,7 +654,13 @@
           </template>
         </template>
 
-        <template v-else-if="dialog.kind === 'reset' || dialog.kind === 'portal'"><p>{{ dialog.text }}</p></template>
+        <template v-else-if="dialog.kind === 'node'">
+          <p>{{ t('servers.move.text') }}</p>
+          <div class="hola-field"><label class="hola-label" for="node-select">{{ t('servers.move.label') }}</label>
+            <select id="node-select" class="hola-select" v-model="dialog.node"><option v-for="n in dialog.options" :key="n" :value="n">{{ n }}</option></select></div>
+        </template>
+
+        <template v-else-if="dialog.kind === 'reset' || dialog.kind === 'portal' || dialog.kind === 'newProjects'"><p>{{ dialog.text }}</p></template>
 
         <template v-else-if="dialog.kind === 'plan'">
           <div class="hola-field">
