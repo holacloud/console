@@ -184,3 +184,11 @@ test('portal: what an entry needs', () => {
     assert.notEqual(texts.t('audit.actions.portal.' + a), 'audit.actions.portal.' + a);
   }
 });
+
+test('internal store: hidden values and names', () => {
+  assert.equal(L.recordText({ id: 'a', ct: { $hidden: true }, l: [{ x: { $hidden: true } }] }, '(oculto)'),
+    JSON.stringify({ id: 'a', ct: '(oculto)', l: [{ x: '(oculto)' }] }, null, 2));
+  for (const c of ['projects', 'hosts', 'apikeys', 'instances', 'meta', 'revocations', 'certs', 'locks']) {
+    assert.notEqual(texts.t('store.names.cp.' + c), 'store.names.cp.' + c);
+  }
+});

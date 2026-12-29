@@ -4,7 +4,16 @@
   'use strict';
   const MESSAGES = {
     title: 'Administración',
-    nav: { label: 'Secciones de administración', overview: 'Resumen', projects: 'Proyectos', users: 'Usuarios', portal: 'Portal', plans: 'Planes', usage: 'Uso', audit: 'Auditoría', search: 'Búsqueda' },
+    nav: { label: 'Secciones de administración', overview: 'Resumen', projects: 'Proyectos', users: 'Usuarios', portal: 'Portal', plans: 'Planes', usage: 'Uso', audit: 'Auditoría', store: 'Almacén interno', search: 'Búsqueda' },
+    store: {
+      hint: 'El kvnode interno de la plataforma: de aquí leen todos los servidores los proyectos, dominios y claves. Solo lectura: los cambios se hacen en cada proyecto. Los secretos no se muestran.',
+      ready: 'Al día', notReady: 'Sin conexión', readyText: 'Responde el Glue «{id}». Último contacto con el almacén hace {n} s.', notReadyText: 'El Glue «{id}» no recibe cambios del almacén. Sigue sirviendo con lo último que recibió.',
+      lastError: 'Último error de sincronización ({date}): {error}', applyErrors: 'Registros que no se han podido leer desde que arrancó: {n}.',
+      instances: 'Glues en marcha', instanceReady: 'Listo', instanceNotReady: 'No listo', seen: 'visto {date}', started: 'arrancó {date}',
+      collections: 'Colecciones', collection: 'Colección', records: 'Registros', size: 'Tamaño', key: 'Clave', name: 'Nombre', version: 'Versión', value: 'Contenido',
+      search: 'Buscar por clave o nombre', none: 'Ningún registro coincide.', empty: 'Sin registros.', notFound: 'Ese registro ya no existe.', openProject: 'Abrir el proyecto', hidden: '(oculto)', readOnly: 'Solo lectura',
+      names: { 'cp.projects': 'Proyectos', 'cp.hosts': 'Dominios', 'cp.apikeys': 'Claves de API', 'cp.instances': 'Glues', 'cp.meta': 'Ajustes', 'cp.revocations': 'Sesiones revocadas', 'cp.certs': 'Certificados', 'cp.locks': 'Bloqueos' },
+    },
     access: {
       signedOutTitle: 'Inicia sesión', signedOutText: 'La administración de la plataforma necesita una sesión de administrador.', login: 'Iniciar sesión',
       forbiddenTitle: 'No tienes acceso', forbiddenText: 'Esta sección es solo para administradores de la plataforma. Tu cuenta «{name}» no lo es.', backToConsole: 'Volver a la consola',
@@ -18,7 +27,7 @@
       http: 'Error {status}: {message}', network: 'No se ha podido conectar con Glue.', noDetail: 'sin detalle',
       not_supported: 'El Glue desplegado todavía no tiene esta función: hay que actualizar glue2.',
       plans_unavailable: 'Este Glue no tiene planes.',
-      usage_unavailable: 'Este Glue no mide el uso.',
+      usage_unavailable: 'Este Glue no mide el uso.', control_plane_off: 'Este Glue no usa el almacén interno.',
       portal_changed: 'La ficha ha cambiado desde que la abriste. Ya está actualizada: revísala antes de decidir.', portal_state: 'La ficha ya no está en un estado que admita esta acción.', portal_unavailable: 'Este Glue no tiene portal.',
       conflict: 'Otro cambio se ha aplicado a la vez y este no se ha guardado. Revisa el estado actual y vuelve a intentarlo.',
       cannot_ban_admin: 'No se puede bloquear a un administrador de la plataforma.', cannot_ban_self: 'No puedes bloquearte a ti mismo.',
@@ -173,9 +182,9 @@
         'project.suspend': 'Suspensión', 'project.resume': 'Reactivación', 'project.delete': 'Eliminación', 'project.restore': 'Restauración', 'project.purge': 'Borrado definitivo', 'project.node': 'Cambio de servidor', 'node.new_projects': 'Servidor de las cuentas nuevas', 'project.plan': 'Cambio de plan', 'project.limits': 'Cambio de límites',
         'portal.approve': 'Portal: publicación', 'portal.reject': 'Portal: rechazo', 'portal.hide': 'Portal: retirada', 'portal.review': 'Portal: revisión', 'portal.feature': 'Portal: destacado', 'portal.unfeature': 'Portal: quitar de destacados',
         'user.ban': 'Bloqueo', 'user.unban': 'Desbloqueo', 'user.plan': 'Cambio de plan de la cuenta',
-        'user.view': 'Consulta de usuario', 'project.view': 'Consulta de proyecto', 'project.resources.view': 'Consulta de recursos', 'usage.view': 'Consulta de uso',
+        'user.view': 'Consulta de usuario', 'project.view': 'Consulta de proyecto', 'project.resources.view': 'Consulta de recursos', 'usage.view': 'Consulta de uso', 'control_plane.view': 'Consulta del almacén interno',
       },
-      fields: { revoked_keys: 'claves revocadas', released_hosts: 'hosts liberados', lost_hosts: 'dominios que ya usa otro proyecto', closed_sessions: 'sesiones cerradas', apps: 'aplicaciones de Run', apps_stopped: 'detenidas', apps_started: 'arrancadas', apps_pending: 'pendientes', apps_failed: 'con fallo', apps_error: 'error de Run', service: 'servicio', granularity: 'detalle', from: 'desde', to: 'a', projects: 'proyectos', assigned: 'asignado', expires: 'caduca' },
+      fields: { revoked_keys: 'claves revocadas', released_hosts: 'hosts liberados', lost_hosts: 'dominios que ya usa otro proyecto', closed_sessions: 'sesiones cerradas', apps: 'aplicaciones de Run', apps_stopped: 'detenidas', apps_started: 'arrancadas', apps_pending: 'pendientes', apps_failed: 'con fallo', apps_error: 'error de Run', service: 'servicio', collection: 'colección', granularity: 'detalle', from: 'desde', to: 'a', projects: 'proyectos', assigned: 'asignado', expires: 'caduca' },
       planChange: 'plan: {from} → {to}', appsStatus: { ok: 'aplicado', unsupported: 'Run no lo admite todavía', error: 'sin respuesta' },
     },
   };
