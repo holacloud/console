@@ -32,6 +32,10 @@
   function errorText(err) {
     if (!(err instanceof HTTPError)) return t('errors.network');
     if (err.status === 404 && /unknown admin endpoint/.test(err.detail)) return t('errors.not_supported');
+    if (err.code === 'project_not_empty' || err.code === 'service_unavailable') { // "...: files, queues"
+      const list = (err.detail.split(': ')[1] || '').split(', ').filter(Boolean).map(service).join(', ');
+      return t('errors.' + err.code) + (list ? ' (' + list + ')' : '');
+    }
     return t.maybe('errors.' + err.code) || t('errors.http', { status: err.status, message: err.detail || err.code || t('errors.noDetail') });
   }
   // the session is gone or no longer belongs to an admin
@@ -50,7 +54,7 @@
     { id: 'overview', href: '#/' }, { id: 'projects', href: '#/projects' }, { id: 'users', href: '#/users' },
     { id: 'portal', href: '#/portal' }, { id: 'plans', href: '#/plans' }, { id: 'usage', href: '#/usage' }, { id: 'audit', href: '#/audit' },
   ];
-  const AUDIT_ACTIONS = ['portal.approve', 'portal.reject', 'portal.hide', 'portal.review', 'portal.feature', 'portal.unfeature', 'project.plan', 'project.limits', 'project.suspend', 'project.resume', 'project.delete', 'project.restore', 'project.purge', 'user.plan', 'user.ban', 'user.unban', 'project.view', 'project.resources.view', 'user.view', 'usage.view'];
+  const AUDIT_ACTIONS = ['portal.approve', 'portal.reject', 'portal.hide', 'portal.review', 'portal.feature', 'portal.unfeature', 'project.plan', 'project.limits', 'project.suspend', 'project.resume', 'project.delete', 'project.restore', 'project.purge', 'project.node', 'node.new_projects', 'user.plan', 'user.ban', 'user.unban', 'project.view', 'project.resources.view', 'user.view', 'usage.view'];
   const PROJECT_STATES = {
     '': { deleted: 'exclude', system: 'exclude' }, suspended: { deleted: 'exclude', suspended: 'only' },
     deleted: { deleted: 'only' }, system: { system: 'only' }, all: {},
@@ -238,7 +242,7 @@
         s: {
           overview: slot(), health: slot(), limits: slot(), outliers: slot(), catalog: slot(),
           projects: slot(), users: slot(), project: slot(), projectPlan: slot(), resources: slot(),
-          user: slot(), userPlan: slot(), month: slot(), days: slot(), audit: slot(), portal: slot(),
+          user: slot(), userPlan: slot(), month: slot(), days: slot(), audit: slot(), portal: slot(), nodes: slot(),
         },
         overviewAt: null, attentionAll: false, raisedAll: false,
         searchText: '', filterText: '', auditForm: { target: '', actor: '', action: '' }, auditMore: false, portalBusy: '',
@@ -261,6 +265,9 @@
 
       // --- overview
       overviewLoading() { return ['overview', 'health', 'limits', 'outliers'].some((k) => this.s[k].loading); },
+      // --- servers: nothing about them is shown while there is only one
+      servers() { const d = this.s.nodes.data; return d && d.items.length > 1 ? d.items : []; },
+      lostServers() { const d = this.s.nodes.data; return d ? Object.keys(d.unknown || {}).sort().map((id) => ({ id, n: d.unknown[id] })) : []; },
       planCounts() {
         const counts = (this.s.overview.data && this.s.overview.data.plans) || {};
         return Object.keys(counts).map((id) => ({ id, name: this.planName(id), count: counts[id] })).sort((a, b) => b.count - a.count);
@@ -291,7 +298,7 @@
       hasOver() { return this.projectLimits.limits.some((r) => r.level === 'over'); },
       limitSourceErrors() {
         return ((this.s.limits.data && this.s.limits.data.sources) || []).filter((x) => x.status !== 'ok')
-          .map((x) => t('plan.noConsumption', { detail: service(x.service) + ': ' + (x.status === 'unsupported' ? t('resources.unsupported') : x.error || x.status) }));
+          .map((x) => t('plan.noConsumption', { detail: service(x.service) + (x.node ? ' (' + x.node + ')' : '') + ': ' + (x.status === 'unsupported' ? t('resources.unsupported') : x.error || x.status) }));
       },
       assignment() {
         const d = this.route.name === 'project' ? this.s.projectPlan.data : this.s.userPlan.data;
@@ -465,6 +472,9 @@
     },
     methods: Object.assign({}, common, {
       hostURL(h) { return L.hostURL(h, location); },
+      // the main server has no name in the data of the services
+      serverName(id) { const m = this.servers.find((n) => (id ? n.id === id : n.main)); return m ? m.id : id || ''; },
+      serverOf(x) { return this.servers.length ? this.serverName(x.node) : ''; },
       planName(id) {
         const c = this.s.catalog.data;
         const p = c && c.plans.find((x) => x.id === id);
@@ -492,7 +502,7 @@
       resultBadge(r) { return r === 'ok' ? 'hola-badge--success' : r === 'error' ? 'hola-badge--danger' : ''; },
       errorCode(code) { return t.maybe('errors.' + code) || code; },
       targetHref(e) {
-        if (!e.target || e.target === '*') return '';
+        if (!e.target || e.target === '*' || e.target_type === 'node') return '';
         return L.buildHash((e.target_type === 'project' ? 'projects/' : 'users/') + enc(e.target));
       },
       auditDetails(e) {
@@ -585,11 +595,14 @@
       loadOverview() {
         // limits is shared with the project and user pages: other scope
         const keep = !!this.s.limits.data && this.s.limits.data.scope === 'platform';
-        const all = [this.fetch('overview', '/overview', true), this.fetch('health', '/health', true), this.fetch('limits', '/limits', keep), this.fetch('outliers', '/usage/outliers', true), this.fetch('portal', '/portal', true)];
+        const all = [this.fetch('overview', '/overview', true), this.fetch('health', '/health', true), this.fetch('limits', '/limits', keep), this.fetch('outliers', '/usage/outliers', true), this.fetch('portal', '/portal', true), this.loadNodes()];
         Promise.all(all).then(() => { this.overviewAt = new Date(); });
       },
+      // a Glue without servers has no such endpoint: that is not an error
+      loadNodes() { return this.fetch('nodes', '/nodes', true).then(() => { this.s.nodes.error = ''; }); },
       loadProject() {
         const id = this.route.id;
+        this.loadNodes();
         const keep = !!this.project && this.project.id === id;
         if (!keep) this.clear('projectPlan', 'limits', 'resources');
         this.fetch('project', '/projects/' + enc(id), keep).then((p) => {
@@ -756,6 +769,14 @@
           rows, focus: key, focusExpires: expires, expiry: expires ? 'date' : 'never', date: expires ? isoDay(new Date(expires)) : '',
         }));
       },
+      openNode() {
+        const x = this.target(), current = this.project.node;
+        this.open(Object.assign(x, { kind: 'node', current, node: '', title: t('servers.move.title', { name: x.name }), submit: t('servers.move.confirm'), options: this.servers.filter((n) => n.id !== current).map((n) => n.id) }));
+        this.dialog.node = this.dialog.options[0];
+      },
+      openNew(n) {
+        this.open({ kind: 'newProjects', id: n.id, name: n.id, title: t('servers.newDialog.title', { name: n.id }), text: t('servers.newDialog.text'), submit: t('servers.newDialog.confirm') });
+      },
       openReset(r) {
         const x = this.target(), label = L.limitLabel(r.key);
         this.open(Object.assign(x, {
@@ -809,6 +830,15 @@
             }) + (res.lost_hosts && res.lost_hosts.length ? ' ' + t('actions.lostHosts', { hosts: res.lost_hosts.join(', ') }) : '') + appsText(res.apps, L.stopsApps(op));
             break;
           }
+          case 'node':
+            path = base + '/node';
+            body.confirm = d.node;
+            done = (res) => t('servers.move.' + (res.changed ? 'done' : 'noop'), { name: d.name, server: d.node });
+            break;
+          case 'newProjects':
+            path = '/nodes/' + enc(d.id) + '/new-projects';
+            done = () => t('servers.newDialog.done', { name: d.id });
+            break;
           case 'portal':
             path = base + '/' + d.op;
             body.version = d.version;
@@ -898,9 +928,9 @@
     };
     switch (a.kind) {
       case 'unchecked': row.lines = [t('attention.unchecked', { source: t.maybe('attention.sources.' + a.source) || a.source, error: a.error })]; break;
-      case 'source': row.lines = [t('attention.source', { service: service(a.service), detail: a.detail === 'unsupported' ? t('resources.unsupported') : a.detail })]; break;
+      case 'source': row.lines = [t('attention.source', { service: service(a.service) + (a.node ? ' (' + a.node + ')' : ''), detail: a.detail === 'unsupported' ? t('resources.unsupported') : a.detail })]; break;
       case 'glue': row.lines = [t('attention.glue', { check: a.check, detail: a.detail || t('errors.noDetail') })]; break;
-      case 'service': row.lines = [t('attention.service', { service: service(a.service), detail: a.detail })]; if (project) link(project, 'open'); break;
+      case 'service': row.lines = [t('attention.service', { service: service(a.service) + (a.node ? ' (' + a.node + ')' : ''), detail: a.detail })]; if (project) link(project, 'open'); break;
       case 'leftover': row.lines = [t('attention.leftover.' + a.state, { n: tn('attention.apps', a.active), service: service(a.service) })]; if (a.state === 'unknown') row.nameHref = ''; break;
       case 'over': case 'near': row.tag = t('attention.' + a.kind); row.lines = rows(a.rows); link(project, 'adjust'); shared('users/', 'adjust'); break;
       case 'quota':

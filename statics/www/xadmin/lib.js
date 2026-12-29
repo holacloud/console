@@ -204,13 +204,13 @@
         }
       }
       for (const s of health.services || []) {
-        if (s.status !== 'up') out.push({ level: 'danger', kind: 'service', service: s.id, project: s.project, detail: s.error || 'HTTP ' + s.http_status });
+        if (s.status !== 'up') out.push({ level: 'danger', kind: 'service', service: s.id, node: s.node || '', project: s.project, detail: s.error || 'HTTP ' + s.http_status });
       }
     }
     const limits = src.limits.data;
     if (limits) {
       for (const s of limits.sources || []) {
-        if (s.status !== 'ok') out.push({ level: 'warning', kind: 'source', service: s.service, detail: s.error || s.status });
+        if (s.status !== 'ok') out.push({ level: 'warning', kind: 'source', service: s.service, node: s.node || '', detail: s.error || s.status });
       }
       if (limits.quotas_error) out.push({ level: 'warning', kind: 'unchecked', source: 'quotas', error: limits.quotas_error });
       for (const l of limits.leftovers || []) {

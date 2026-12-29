@@ -26,6 +26,7 @@
       cleanup_incomplete: 'La acción se ha aplicado, pero la limpieza no ha terminado. Repítela para completarla.',
       confirmation_mismatch: 'La confirmación no coincide con el nombre.', reason_required: 'Escribe el motivo.', reason_too_long: 'El motivo admite 500 caracteres como máximo.',
       cross_origin: 'La petición no sale de la consola (origen distinto). Recarga la página.', origin_required: 'La petición no sale de la consola (falta el origen). Recarga la página.',
+      project_not_empty: 'El proyecto no está vacío, así que no puede cambiar de servidor.', service_unavailable: 'Algún servicio no ha respondido, así que no se sabe si el proyecto está vacío. Prueba otra vez.', unknown_node: 'Ese servidor no existe.',
       invalid_expires: 'La caducidad tiene que ser una fecha futura.',
     },
     search: { label: 'Buscar proyectos y usuarios', placeholder: 'Proyecto, host, usuario o ID…', button: 'Buscar', title: 'Resultados de «{q}»', empty: 'Escribe algo en el buscador.', noProjects: 'Ningún proyecto coincide.', noUsers: 'Ningún usuario coincide.', more: 'Ver los {n} resultados' },
@@ -38,6 +39,13 @@
       raised: 'Límites ampliados', noRaised: 'Ningún proyecto tiene límites por encima de su plan.', raisedText: '{label}: {value} (el plan da {plan})', expires: 'Caduca el {date}', never: 'Sin caducidad',
       top: 'Quién más consume este mes', topHint: 'El proyecto con más consumo de cada medidor, sin contar los de sistema.', share: '{share} del total', noTop: 'Sin uso registrado este mes.',
       actions: 'Últimas acciones', noActions: 'Todavía no hay acciones registradas.',
+    },
+    servers: {
+      title: 'Servidores', one: 'Servidor', main: 'principal', mainHint: 'Aquí está lo que comparten todos: usuarios, proyectos, config y las webs', isNew: 'recibe las cuentas nuevas', sendNew: 'Enviar aquí las cuentas nuevas',
+      projects: ['{n} proyecto', '{n} proyectos'], unknown: '{n} en un servidor que Glue no conoce: sus peticiones fallan.',
+      hint: 'Cada proyecto vive entero en un servidor. Sus dueños no lo ven.',
+      newDialog: { title: '¿Enviar las cuentas nuevas a «{name}»?', text: 'Afecta a quien todavía no tiene proyectos. Los demás siguen creándolos en el servidor donde ya tienen los suyos, y los proyectos que ya existen no se mueven.', confirm: 'Enviar aquí las cuentas nuevas', done: 'Las cuentas nuevas empezarán en «{name}».' },
+      move: { button: 'Cambiar', title: 'Cambiar de servidor «{name}»', text: 'Solo se puede si el proyecto está vacío: sin aplicaciones, bases de datos, archivos, lambdas, colas ni nada más. Los logs anteriores no se llevan al nuevo servidor. Los límites de la cuenta se cuentan por separado en cada servidor.', label: 'Servidor nuevo', confirm: 'Cambiar', done: '«{name}» vive ahora en «{server}».', noop: '«{name}» ya estaba en «{server}».' },
     },
     attention: {
       danger: 'grave', warning: 'revisar', info: 'aviso',
@@ -162,7 +170,7 @@
       changes: 'Solo cambios', all: 'Cambios y consultas', when: 'Fecha', result: 'Resultado', details: 'Detalles', none: 'No hay entradas.', more: 'Ver más', platform: 'Toda la plataforma', requestId: 'ID de la petición',
       results: { ok: 'hecho', noop: 'sin cambios', error: 'error' },
       actions: {
-        'project.suspend': 'Suspensión', 'project.resume': 'Reactivación', 'project.delete': 'Eliminación', 'project.restore': 'Restauración', 'project.purge': 'Borrado definitivo', 'project.plan': 'Cambio de plan', 'project.limits': 'Cambio de límites',
+        'project.suspend': 'Suspensión', 'project.resume': 'Reactivación', 'project.delete': 'Eliminación', 'project.restore': 'Restauración', 'project.purge': 'Borrado definitivo', 'project.node': 'Cambio de servidor', 'node.new_projects': 'Servidor de las cuentas nuevas', 'project.plan': 'Cambio de plan', 'project.limits': 'Cambio de límites',
         'portal.approve': 'Portal: publicación', 'portal.reject': 'Portal: rechazo', 'portal.hide': 'Portal: retirada', 'portal.review': 'Portal: revisión', 'portal.feature': 'Portal: destacado', 'portal.unfeature': 'Portal: quitar de destacados',
         'user.ban': 'Bloqueo', 'user.unban': 'Desbloqueo', 'user.plan': 'Cambio de plan de la cuenta',
         'user.view': 'Consulta de usuario', 'project.view': 'Consulta de proyecto', 'project.resources.view': 'Consulta de recursos', 'usage.view': 'Consulta de uso',
