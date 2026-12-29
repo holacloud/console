@@ -52,9 +52,9 @@
   const slot = () => ({ data: null, error: '', missing: false, loading: false, seq: 0 });
   const SECTIONS = [
     { id: 'overview', href: '#/' }, { id: 'projects', href: '#/projects' }, { id: 'users', href: '#/users' },
-    { id: 'portal', href: '#/portal' }, { id: 'plans', href: '#/plans' }, { id: 'usage', href: '#/usage' }, { id: 'audit', href: '#/audit' },
+    { id: 'portal', href: '#/portal' }, { id: 'plans', href: '#/plans' }, { id: 'usage', href: '#/usage' }, { id: 'audit', href: '#/audit' }, { id: 'store', href: '#/store' },
   ];
-  const AUDIT_ACTIONS = ['portal.approve', 'portal.reject', 'portal.hide', 'portal.review', 'portal.feature', 'portal.unfeature', 'project.plan', 'project.limits', 'project.suspend', 'project.resume', 'project.delete', 'project.restore', 'project.purge', 'project.node', 'node.new_projects', 'user.plan', 'user.ban', 'user.unban', 'project.view', 'project.resources.view', 'user.view', 'usage.view'];
+  const AUDIT_ACTIONS = ['portal.approve', 'portal.reject', 'portal.hide', 'portal.review', 'portal.feature', 'portal.unfeature', 'project.plan', 'project.limits', 'project.suspend', 'project.resume', 'project.delete', 'project.restore', 'project.purge', 'project.node', 'node.new_projects', 'user.plan', 'user.ban', 'user.unban', 'project.view', 'project.resources.view', 'user.view', 'usage.view', 'control_plane.view'];
   const PROJECT_STATES = {
     '': { deleted: 'exclude', system: 'exclude' }, suspended: { deleted: 'exclude', suspended: 'only' },
     deleted: { deleted: 'only' }, system: { system: 'only' }, all: {},
@@ -74,6 +74,7 @@
       case 'users': return Object.assign(r, b ? { name: 'user', id: b } : { name: 'users' });
       case 'plans': case 'search': case 'portal': return Object.assign(r, { name: a });
       case 'audit': return Object.assign(r, { name: a, id: b || '' });
+      case 'store': return Object.assign(r, { name: a, scope: b || '', id: c || '' });
       case 'usage': return Object.assign(r, { name: a }, (b === 'project' || b === 'user') && c ? { scope: b, id: c } : {});
     }
     return Object.assign(r, { name: 'overview' });
@@ -242,7 +243,7 @@
         s: {
           overview: slot(), health: slot(), limits: slot(), outliers: slot(), catalog: slot(),
           projects: slot(), users: slot(), project: slot(), projectPlan: slot(), resources: slot(),
-          user: slot(), userPlan: slot(), month: slot(), days: slot(), audit: slot(), portal: slot(), nodes: slot(),
+          user: slot(), userPlan: slot(), month: slot(), days: slot(), audit: slot(), portal: slot(), nodes: slot(), store: slot(), records: slot(), record: slot(),
         },
         overviewAt: null, attentionAll: false, raisedAll: false,
         searchText: '', filterText: '', auditForm: { target: '', actor: '', action: '' }, auditMore: false, portalBusy: '',
@@ -502,7 +503,7 @@
       resultBadge(r) { return r === 'ok' ? 'hola-badge--success' : r === 'error' ? 'hola-badge--danger' : ''; },
       errorCode(code) { return t.maybe('errors.' + code) || code; },
       targetHref(e) {
-        if (!e.target || e.target === '*' || e.target_type === 'node') return '';
+        if (!e.target || e.target === '*' || e.target_type === 'node' || e.target_type === 'control_plane') return '';
         return L.buildHash((e.target_type === 'project' ? 'projects/' : 'users/') + enc(e.target));
       },
       auditDetails(e) {
@@ -576,6 +577,7 @@
             this.fetch('users', '/users?' + new URLSearchParams({ q: r.q.q, limit: 10 }));
             break;
           case 'portal': this.fetch('portal', '/portal', true); break;
+          case 'store': this.loadStore(); break;
           case 'project': this.loadProject(); break;
           case 'user': this.loadUser(); break;
           case 'usage': this.loadUsage(); break;
@@ -669,6 +671,27 @@
         }, (err) => { s.error = errorText(err); }).finally(() => { this.auditMore = false; });
       },
 
+      // --- internal store (kvnode-cp), read only
+      loadStore() {
+        const r = this.route, base = '/control-plane/' + enc(r.scope);
+        this.fetch('store', '/control-plane', true);
+        if (!r.scope) return;
+        if (r.id) { this.title(t('nav.store'), r.id); this.fetch('record', base + '/' + enc(r.id)); return; }
+        this.title(t('nav.store'), this.storeName(r.scope));
+        this.filterText = r.q.q || '';
+        const page = Math.max(1, parseInt(r.q.p, 10) || 1), keep = this.storeShown === r.scope;
+        this.storeShown = r.scope;
+        this.fetch('records', base + '?' + new URLSearchParams({ q: r.q.q || '', limit: PAGE, offset: (page - 1) * PAGE }), keep);
+      },
+      storeName(c) { return t.maybe('store.names.' + c) || c; },
+      storeText(v) { return L.recordText(v, t('store.hidden')); },
+      // the project a record is about
+      storeProject(c, v) {
+        if (c === 'cp.projects') return v.id;
+        const id = (v.value && v.value.project_id) || '';
+        return typeof id === 'string' ? id : '';
+      },
+
       // --- filters: they live in the hash, so every view is a link
       setQuery(change) {
         clearTimeout(this.timer);
@@ -681,8 +704,8 @@
         this.timer = setTimeout(() => this.setQuery({ q: this.filterText.trim(), p: '' }), 300);
       },
       page(delta) {
-        const l = this.list.data, p = Math.floor(l.offset / l.limit) + 1 + delta;
-        location.hash = L.buildHash(this.route.name, Object.assign({}, this.route.q, { p: p > 1 ? String(p) : '' }));
+        const store = this.route.name === 'store', l = (store ? this.s.records : this.list).data, p = Math.floor(l.offset / l.limit) + 1 + delta;
+        location.hash = L.buildHash(store ? 'store/' + enc(this.route.scope) : this.route.name, Object.assign({}, this.route.q, { p: p > 1 ? String(p) : '' }));
         window.scrollTo(0, 0);
       },
       submitSearch() {

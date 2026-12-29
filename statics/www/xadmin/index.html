@@ -600,6 +600,84 @@
         </template>
       </div>
 
+      <!-- internal store -->
+      <div v-else-if="route.name === 'store'">
+        <p class="hola-hint" style="margin-top: 0;">{{ t('store.hint') }}</p>
+
+        <template v-if="!route.scope">
+          <xa-load :of="s.store" @retry="load"></xa-load>
+          <template v-if="s.store.data">
+            <div class="hola-card">
+              <div class="xa-row">
+                <span :class="['hola-badge', s.store.data.ready ? 'hola-badge--success' : 'hola-badge--danger']">{{ s.store.data.ready ? t('store.ready') : t('store.notReady') }}</span>
+                <div class="xa-row__main">
+                  <p>{{ s.store.data.ready ? t('store.readyText', { id: s.store.data.instance, n: number(Math.round(s.store.data.last_sync_age_seconds)) }) : t('store.notReadyText', { id: s.store.data.instance }) }}</p>
+                  <p v-if="s.store.data.last_sync_error" class="hola-muted">{{ t('store.lastError', { date: date(s.store.data.last_sync_error_time), error: s.store.data.last_sync_error }) }}</p>
+                  <p v-if="s.store.data.apply_errors">{{ t('store.applyErrors', { n: number(s.store.data.apply_errors) }) }}</p>
+                </div>
+                <button class="hola-btn hola-btn--sm" type="button" :disabled="s.store.loading" @click="load">{{ t('common.refresh') }}</button>
+              </div>
+            </div>
+            <section class="xa-section" aria-labelledby="st-instances">
+              <h2 id="st-instances">{{ t('store.instances') }}</h2>
+              <div class="hola-card">
+                <div v-for="i in s.store.data.instances" :key="i.id" class="xa-row">
+                  <span :class="['hola-badge', i.ready ? 'hola-badge--success' : 'hola-badge--warning']">{{ i.ready ? t('store.instanceReady') : t('store.instanceNotReady') }}</span>
+                  <div class="xa-row__main"><p><strong>{{ i.id }}</strong></p><p class="hola-muted">{{ t('store.seen', { date: date(i.seen) }) }} · {{ t('store.started', { date: date(i.started) }) }}</p></div>
+                </div>
+              </div>
+            </section>
+            <section class="xa-section" aria-labelledby="st-collections">
+              <h2 id="st-collections">{{ t('store.collections') }}</h2>
+              <div class="hola-table-wrap"><table class="hola-table">
+                <thead><tr><th scope="col">{{ t('store.collection') }}</th><th scope="col" class="is-num">{{ t('store.records') }}</th><th scope="col" class="is-num">{{ t('store.size') }}</th></tr></thead>
+                <tbody><tr v-for="c in s.store.data.collections" :key="c.name" style="cursor: pointer;" @click="go($event, hash('store/' + enc(c.name)))">
+                  <td><a :href="hash('store/' + enc(c.name))">{{ storeName(c.name) }}</a> <span class="hola-mono hola-small hola-muted">{{ c.name }}</span></td>
+                  <td class="is-num">{{ number(c.records) }}</td><td class="is-num xa-nowrap">{{ bytes(c.bytes) }}</td>
+                </tr></tbody>
+              </table></div>
+            </section>
+          </template>
+        </template>
+
+        <template v-else-if="!route.id">
+          <p><a href="#/store">← {{ t('store.collections') }}</a></p>
+          <h2>{{ storeName(route.scope) }} <span v-if="s.records.data" class="hola-badge">{{ number(s.records.data.total) }}</span></h2>
+          <div class="hola-field"><input class="hola-input" type="search" v-model="filterText" :placeholder="t('store.search')" :aria-label="t('store.search')" @input="typed" /></div>
+          <xa-load :of="s.records" @retry="load"></xa-load>
+          <template v-if="s.records.data">
+            <div class="hola-table-wrap"><table class="hola-table">
+              <thead><tr><th scope="col">{{ t('store.key') }}</th><th scope="col" class="is-num xa-hide-sm">{{ t('store.version') }}</th><th scope="col" class="is-num xa-hide-sm">{{ t('store.size') }}</th></tr></thead>
+              <tbody>
+                <tr v-for="r in s.records.data.items" :key="r.id" style="cursor: pointer;" @click="go($event, hash('store/' + enc(route.scope) + '/' + enc(r.id)))">
+                  <td style="overflow-wrap: anywhere;"><a :href="hash('store/' + enc(route.scope) + '/' + enc(r.id))">{{ r.name && route.scope !== 'cp.hosts' ? r.name : r.id }}</a>
+                    <div v-if="r.name" class="hola-mono hola-small hola-muted">{{ route.scope === 'cp.hosts' ? r.name : r.id }}</div></td>
+                  <td class="is-num xa-hide-sm">{{ number(r.version) }}</td><td class="is-num xa-nowrap xa-hide-sm">{{ bytes(r.bytes) }}</td>
+                </tr>
+                <tr v-if="!s.records.data.items.length"><td colspan="3" class="xa-empty">{{ route.q.q ? t('store.none') : t('store.empty') }}</td></tr>
+              </tbody></table></div>
+            <div class="xa-pager" v-if="s.records.data.total">
+              <span>{{ t('common.range', range(s.records.data)) }}</span>
+              <span class="hola-row">
+                <button class="hola-btn hola-btn--sm" type="button" :disabled="s.records.data.offset === 0 || s.records.loading" @click="page(-1)">{{ t('common.prev') }}</button>
+                <button class="hola-btn hola-btn--sm" type="button" :disabled="s.records.data.offset + s.records.data.limit >= s.records.data.total || s.records.loading" @click="page(1)">{{ t('common.next') }}</button>
+              </span>
+            </div>
+          </template>
+        </template>
+
+        <template v-else>
+          <p><a :href="hash('store/' + enc(route.scope))">← {{ storeName(route.scope) }}</a></p>
+          <xa-load :of="s.record" :missing="t('store.notFound')" @retry="load"></xa-load>
+          <template v-if="s.record.data">
+            <h2 style="overflow-wrap: anywhere;">{{ s.record.data.name && route.scope !== 'cp.hosts' ? s.record.data.name : s.record.data.id }}</h2>
+            <p class="hola-muted"><span class="hola-mono hola-small" style="overflow-wrap: anywhere;">{{ s.record.data.id }}</span> · {{ t('store.version') }} {{ number(s.record.data.version) }} · {{ bytes(s.record.data.bytes) }} · {{ t('store.readOnly') }}
+              <template v-if="storeProject(route.scope, s.record.data)"> · <a :href="hash('projects/' + enc(storeProject(route.scope, s.record.data)))">{{ t('store.openProject') }}</a></template></p>
+            <div class="hola-card"><pre class="hola-mono hola-small" style="margin: 0; padding: var(--hola-space-4); white-space: pre-wrap; overflow-wrap: anywhere;" :aria-label="t('store.value')">{{ storeText(s.record.data.value) }}</pre></div>
+          </template>
+        </template>
+      </div>
+
       <!-- audit -->
       <div v-else-if="route.name === 'audit'">
         <p class="hola-hint" style="margin-top: 0;">{{ t('audit.hint') }}</p>

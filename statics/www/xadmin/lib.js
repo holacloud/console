@@ -268,6 +268,10 @@
     return { parts, query: Object.fromEntries(new URLSearchParams(i < 0 ? '' : raw.slice(i + 1))) };
   }
   // hash with only the filters that are not the default
+  // a record of the internal store as text; hidden values say so
+  function recordText(value, hidden) {
+    return JSON.stringify(value, (k, v) => (v && typeof v === 'object' && v.$hidden === true ? hidden : v), 2);
+  }
   function buildHash(path, query) {
     const q = new URLSearchParams();
     for (const k of Object.keys(query || {})) if (query[k]) q.set(k, query[k]);
@@ -303,6 +307,6 @@
     return appsParts(apps, suspending).some((p) => ['unsupported', 'error', 'notStopped', 'notStarted'].includes(p.key)) ? 'warning' : 'ok';
   }
 
-  return { stopsApps, appsParts, appsLevel, LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, generous, sameValue, auditChange, planEffects, shortResource, ratio, uselessRaises, attention, portalGroup, portalActions, portalAttention, parseHash, buildHash, safeURL, hostURL, date, day,
+  return { stopsApps, appsParts, appsLevel, LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, generous, sameValue, auditChange, planEffects, shortResource, ratio, uselessRaises, attention, portalGroup, portalActions, portalAttention, recordText, parseHash, buildHash, safeURL, hostURL, date, day,
     number: (n) => num.format(n), percent: (n) => pct.format(n) };
 });
