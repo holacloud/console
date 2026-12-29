@@ -144,6 +144,17 @@
                 <span class="hola-badge hola-badge--danger">{{ t('overview.down') }}</span></div>
             </div>
             <p class="hola-hint">{{ t('servers.hint') }}</p>
+            <template v-if="advised.length">
+              <h3>{{ t('servers.visitors.advised') }}</h3>
+              <div class="hola-card">
+                <div v-for="x in advised" :key="x.id" class="xa-row">
+                  <div class="xa-row__main"><a :href="hash('projects/' + enc(x.id))"><strong>{{ x.name || x.id }}</strong></a>
+                    <p class="hola-small" style="margin: 0;">{{ adviceText(x) }}</p></div>
+                  <span v-if="!x.advice.ready" class="hola-badge">{{ t('servers.visitors.laterShort') }}</span>
+                </div>
+              </div>
+              <p class="hola-hint"><a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">{{ t('servers.visitors.source') }}</a><template v-if="s.visitors.data.status.updated"> · {{ t('servers.visitors.fresh', { date: s.visitors.data.status.updated }) }}</template></p>
+            </template>
           </section>
           <section v-if="s.backups.data && s.backups.data.items.length" aria-labelledby="ov-backups">
             <h2 id="ov-backups" class="xa-head">{{ t('backups.title') }}</h2>
@@ -336,6 +347,26 @@
               <a class="hola-btn hola-btn--ghost hola-btn--sm" :href="hash('audit/' + enc(project.id))">{{ t('audit.open') }}</a>
             </div>
           </div></div>
+
+          <section v-if="visitorsOn && !project.deleted && !project.system" class="xa-section" id="sec-visitors" aria-labelledby="pr-visitors">
+            <h2 id="pr-visitors">{{ t('servers.visitors.title') }}</h2>
+            <div v-if="projectVisitors && projectVisitors.advice && servers.length && !(project.move && project.move.to)" class="hola-alert" style="margin-bottom: 12px;" :class="projectVisitors.advice.ready ? 'hola-alert--info' : ''">
+              <p>{{ adviceText(projectVisitors) }}</p>
+              <p v-if="projectVisitors.together">{{ tn('servers.visitors.together', projectVisitors.together, { node: project.node }) }}</p>
+              <p v-if="projectVisitors.advice.ready"><button class="hola-btn hola-btn--sm" type="button" @click="openNode">{{ adviceText(projectVisitors, 'move') }}</button></p>
+            </div>
+            <div v-if="!s.visitors.data.status.countries" class="hola-alert hola-alert--warning"><p>{{ t('servers.visitors.noCountries') }}</p></div>
+            <p v-else-if="!projectVisitors" class="hola-muted">{{ t('servers.visitors.none') }}</p>
+            <template v-if="projectVisitors">
+              <div class="hola-table-wrap"><table class="hola-table hola-table--compact">
+                <thead><tr><th scope="col">{{ t('servers.visitors.country') }}</th><th scope="col" class="is-num">{{ t('servers.visitors.visitors') }}</th><th scope="col" class="is-num">{{ t('servers.visitors.part') }}</th><th scope="col" class="is-num">{{ t('servers.visitors.latency') }}</th></tr></thead>
+                <tbody><tr v-for="c in projectVisitors.countries.slice(0, 8)" :key="c.code"><td>{{ countryName(c.code) }}</td><td class="is-num">{{ c.visitors }}</td><td class="is-num">{{ percent(c.visitors / projectVisitors.visitors) }}</td><td class="is-num">{{ c.rtt_ms ? t('servers.visitors.ms', { n: c.rtt_ms }) : '—' }}</td></tr>
+                <tr v-if="projectVisitors.countries.length > 8"><td colspan="4" class="hola-muted">{{ tn('servers.visitors.others', projectVisitors.countries.length - 8) }}</td></tr></tbody>
+              </table></div>
+              <p class="hola-hint">{{ t('servers.visitors.hint', { days: s.visitors.data.status.days }) }}</p>
+              <p class="hola-hint"><a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">{{ t('servers.visitors.source') }}</a><template v-if="s.visitors.data.status.updated"> · {{ t('servers.visitors.fresh', { date: s.visitors.data.status.updated }) }}</template></p>
+            </template>
+          </section>
 
           <section v-if="!project.deleted" class="xa-section" id="sec-plan" aria-labelledby="pr-plan">
             <h2 id="pr-plan">{{ t('plan.title') }}

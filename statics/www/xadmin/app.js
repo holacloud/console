@@ -243,7 +243,7 @@
         s: {
           overview: slot(), health: slot(), limits: slot(), outliers: slot(), catalog: slot(),
           projects: slot(), users: slot(), project: slot(), projectPlan: slot(), resources: slot(),
-          user: slot(), userPlan: slot(), month: slot(), days: slot(), audit: slot(), portal: slot(), nodes: slot(), backups: slot(), store: slot(), records: slot(), record: slot(),
+          user: slot(), userPlan: slot(), month: slot(), days: slot(), audit: slot(), portal: slot(), nodes: slot(), visitors: slot(), backups: slot(), store: slot(), records: slot(), record: slot(),
         },
         overviewAt: null, attentionAll: false, raisedAll: false,
         searchText: '', filterText: '', auditForm: { target: '', actor: '', action: '' }, auditMore: false, portalBusy: '',
@@ -268,6 +268,10 @@
       overviewLoading() { return ['overview', 'health', 'limits', 'outliers'].some((k) => this.s[k].loading); },
       // --- servers: nothing about them is shown while there is only one
       servers() { const d = this.s.nodes.data; return d && d.items.length > 1 ? d.items : []; },
+      // --- where the visitors come from, and the server that suits them
+      visitorsOn() { const d = this.s.visitors.data; return !!(d && d.enabled); },
+      advised() { return this.visitorsOn && this.servers.length ? this.s.visitors.data.items.filter((x) => x.advice).sort((a, b) => (b.advice.ready - a.advice.ready) || (b.advice.saving_ms * b.visitors - a.advice.saving_ms * a.visitors)) : []; },
+      projectVisitors() { return (this.visitorsOn && this.project && this.s.visitors.data.items.find((x) => x.id === this.project.id)) || null; },
       lostServers() { const d = this.s.nodes.data; return d ? Object.keys(d.unknown || {}).sort().map((id) => ({ id, n: d.unknown[id] })) : []; },
       planCounts() {
         const counts = (this.s.overview.data && this.s.overview.data.plans) || {};
@@ -597,10 +601,11 @@
       loadOverview() {
         // limits is shared with the project and user pages: other scope
         const keep = !!this.s.limits.data && this.s.limits.data.scope === 'platform';
-        const all = [this.fetch('overview', '/overview', true), this.fetch('health', '/health', true), this.fetch('limits', '/limits', keep), this.fetch('outliers', '/usage/outliers', true), this.fetch('portal', '/portal', true), this.loadNodes(), this.loadBackups()];
+        const all = [this.fetch('overview', '/overview', true), this.fetch('health', '/health', true), this.fetch('limits', '/limits', keep), this.fetch('outliers', '/usage/outliers', true), this.fetch('portal', '/portal', true), this.loadNodes(), this.loadVisitors(), this.loadBackups()];
         Promise.all(all).then(() => { this.overviewAt = new Date(); });
       },
       // a Glue without servers has no such endpoint: that is not an error
+      loadVisitors(id) { return this.fetch('visitors', '/visitors' + (id ? '?project=' + enc(id) : ''), true).then(() => { this.s.visitors.error = ''; }); },
       loadNodes() { return this.fetch('nodes', '/nodes', true).then(() => { this.s.nodes.error = ''; }); },
       // nor has one without control plane (or an older one) backups
       loadBackups() {
@@ -610,6 +615,7 @@
       loadProject() {
         const id = this.route.id;
         this.loadNodes();
+        this.loadVisitors(id);
         const keep = !!this.project && this.project.id === id;
         if (!keep) this.clear('projectPlan', 'limits', 'resources');
         this.fetch('project', '/projects/' + enc(id), keep).then((p) => {
@@ -798,6 +804,9 @@
           rows, focus: key, focusExpires: expires, expiry: expires ? 'date' : 'never', date: expires ? isoDay(new Date(expires)) : '',
         }));
       },
+      // --- where the visitors come from
+      countryName: L.countryName,
+      adviceText(x, key) { return t('servers.visitors.' + (key || (x.advice.ready ? 'ready' : 'later')), { to: x.advice.to, ms: x.advice.saving_ms, share: L.percent(x.advice.share) }); },
       // --- moves between servers
       moveFailure(last) { return !last || !last.error || last.error === 'cancelled' ? '' : /keys of their own/.test(last.error) ? t('servers.move.keys') : last.error; },
       openCancelMove() {
@@ -818,7 +827,8 @@
       openNode() {
         const x = this.target(), current = this.project.node;
         this.open(Object.assign(x, { kind: 'node', current, node: '', force: false, askForce: !!(this.project.move && this.project.move.last && /keys of their own/.test(this.project.move.last.error || '')), title: t('servers.move.title', { name: x.name }), submit: t('servers.move.confirm'), options: this.servers.filter((n) => n.id !== current).map((n) => n.id) }));
-        this.dialog.node = this.dialog.options[0];
+        const hint = this.projectVisitors && this.projectVisitors.advice;
+        this.dialog.node = hint && this.dialog.options.includes(hint.to) ? hint.to : this.dialog.options[0];
       },
       openNew(n) {
         this.open({ kind: 'newProjects', id: n.id, name: n.id, title: t('servers.newDialog.title', { name: n.id }), text: t('servers.newDialog.text'), submit: t('servers.newDialog.confirm') });

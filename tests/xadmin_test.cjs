@@ -201,3 +201,11 @@ test('backups that need attention', () => {
   assert.deepEqual(L.attention(src({ data: null, error: 'x' }), 0).map((a) => a.kind + ':' + a.source), ['unchecked:backups']);
   for (const k of ['ok', 'failed', 'late', 'names.main', 'names.control-plane']) assert.notEqual(texts.t('backups.' + k), 'backups.' + k);
 });
+
+test('where the visitors come from', () => {
+  assert.equal(L.countryName('ES'), 'España');
+  assert.equal(L.countryName('?'), '?');
+  for (const k of ['ready', 'later', 'title', 'none', 'noCountries', 'hint', 'source']) assert.notEqual(texts.t('servers.visitors.' + k), 'servers.visitors.' + k);
+  assert.match(texts.t('servers.visitors.ready', { to: 'wall3', ms: 74, share: L.percent(0.8) }), /wall3.*74 ms.*80/);
+  assert.match(texts.tn('servers.visitors.together', 1, { node: 'main' }), /otro proyecto/);
+});

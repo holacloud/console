@@ -58,6 +58,15 @@
       title: 'Servidores', one: 'Servidor', main: 'principal', mainHint: 'Aquí está lo que comparten todos: usuarios, proyectos, config y las webs', isNew: 'recibe las cuentas nuevas', sendNew: 'Enviar aquí las cuentas nuevas',
       projects: ['{n} proyecto', '{n} proyectos'], unknown: '{n} en un servidor que Glue no conoce: sus peticiones fallan.',
       hint: 'Cada proyecto vive entero en un servidor. Sus dueños no lo ven.',
+      visitors: {
+        title: 'De dónde entran', advised: 'Irían mejor en otro servidor', country: 'País', visitors: 'Visitantes', part: 'Parte', latency: 'Latencia',
+        hint: 'Visitantes distintos de cada día, sumados, en los últimos {days} días. La latencia es la ida y vuelta medida hasta el servidor por el que entran. El país es aproximado y no se guarda ninguna dirección.',
+        none: 'Todavía no se han contado visitas. Se cuentan las de personas y aplicaciones, sin robots.', noCountries: 'Falta la base de datos de países: no se está contando.', others: ['{n} país más', '{n} países más'], ms: '{n} ms',
+        ready: 'Iría mejor en «{to}»: unos {ms} ms menos de media en cada ida y vuelta. Ganaría el {share} de sus visitantes.',
+        later: 'Iría mejor en «{to}» (unos {ms} ms menos de media, para el {share} de sus visitantes), pero todavía no conviene moverlo: hoy sus visitas entran por otro servidor y tardarían más. Convendrá cuando «{to}» las reciba directamente.',
+        laterShort: 'todavía no', together: ['Su cuenta tiene otro proyecto en «{node}»: conviene moverlos juntos.', 'Su cuenta tiene otros {n} proyectos en «{node}»: conviene moverlos juntos.'],
+        move: 'Mover a «{to}»', source: 'Países: IP Geolocation by DB-IP', fresh: 'datos del {date}',
+      },
       newDialog: { title: '¿Enviar las cuentas nuevas a «{name}»?', text: 'Afecta a quien todavía no tiene proyectos. Los demás siguen creándolos en el servidor donde ya tienen los suyos, y los proyectos que ya existen no se mueven.', confirm: 'Enviar aquí las cuentas nuevas', done: 'Las cuentas nuevas empezarán en «{name}».' },
       move: {
         button: 'Mover', title: 'Mover «{name}» a otro servidor', label: 'Servidor nuevo', confirm: 'Mover el proyecto', noop: '«{name}» ya estaba en «{server}».',

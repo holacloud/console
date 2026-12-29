@@ -313,6 +313,12 @@
     return appsParts(apps, suspending).some((p) => ['unsupported', 'error', 'notStopped', 'notStarted'].includes(p.key)) ? 'warning' : 'ok';
   }
 
-  return { stopsApps, appsParts, appsLevel, LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, generous, sameValue, auditChange, planEffects, shortResource, ratio, uselessRaises, attention, portalGroup, portalActions, portalAttention, recordText, parseHash, buildHash, safeURL, hostURL, date, day,
+  // name of a country by its code (ISO 3166)
+  const countries = new Intl.DisplayNames(LOCALE, { type: 'region' });
+  function countryName(code) {
+    try { return countries.of(code) || code; } catch (e) { return code; }
+  }
+
+  return { countryName, stopsApps, appsParts, appsLevel, LIMITS, SCHEDULES, limitLabel, limitText, limitBytes, inputUnit, parseInput, toInput, isAbove, generous, sameValue, auditChange, planEffects, shortResource, ratio, uselessRaises, attention, portalGroup, portalActions, portalAttention, recordText, parseHash, buildHash, safeURL, hostURL, date, day,
     number: (n) => num.format(n), percent: (n) => pct.format(n) };
 });
