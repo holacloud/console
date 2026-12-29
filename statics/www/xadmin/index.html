@@ -145,6 +145,17 @@
             </div>
             <p class="hola-hint">{{ t('servers.hint') }}</p>
           </section>
+          <section v-if="s.backups.data && s.backups.data.items.length" aria-labelledby="ov-backups">
+            <h2 id="ov-backups" class="xa-head">{{ t('backups.title') }}</h2>
+            <div class="hola-card">
+              <div v-for="b in s.backups.data.items" :key="b.name" class="xa-row">
+                <div class="xa-row__main"><strong>{{ backupName(b.name) }}</strong>
+                  <span class="hola-muted hola-small xa-aside">{{ b.last_ok ? date(b.last_ok) : t('backups.never') }}</span></div>
+                <span :class="['hola-badge', b.status === 'ok' ? 'hola-badge--success' : 'hola-badge--danger']">{{ t('backups.' + b.status) }}</span>
+              </div>
+            </div>
+            <p class="hola-hint">{{ t('backups.hint') }}</p>
+          </section>
           <section aria-labelledby="ov-services">
             <h2 id="ov-services" class="xa-head">{{ t('overview.services') }}</h2>
             <xa-load :of="s.health" @retry="loadOverview"></xa-load>

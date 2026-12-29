@@ -243,7 +243,7 @@
         s: {
           overview: slot(), health: slot(), limits: slot(), outliers: slot(), catalog: slot(),
           projects: slot(), users: slot(), project: slot(), projectPlan: slot(), resources: slot(),
-          user: slot(), userPlan: slot(), month: slot(), days: slot(), audit: slot(), portal: slot(), nodes: slot(), store: slot(), records: slot(), record: slot(),
+          user: slot(), userPlan: slot(), month: slot(), days: slot(), audit: slot(), portal: slot(), nodes: slot(), backups: slot(), store: slot(), records: slot(), record: slot(),
         },
         overviewAt: null, attentionAll: false, raisedAll: false,
         searchText: '', filterText: '', auditForm: { target: '', actor: '', action: '' }, auditMore: false, portalBusy: '',
@@ -274,8 +274,8 @@
         return Object.keys(counts).map((id) => ({ id, name: this.planName(id), count: counts[id] })).sort((a, b) => b.count - a.count);
       },
       attention() {
-        const { health, limits, outliers, overview } = this.s;
-        return L.portalAttention(this.s.portal).map(portalRow).concat(L.attention({ health, limits, outliers, overview }, Date.now()).map(attentionRow));
+        const { health, limits, outliers, overview, backups } = this.s;
+        return L.portalAttention(this.s.portal).map(portalRow).concat(L.attention({ health, limits, outliers, overview, backups }, Date.now()).map(attentionRow));
       },
       attentionShown() { return this.attentionAll ? this.attention : this.attention.slice(0, this.ATTENTION); },
       // --- portal
@@ -597,11 +597,16 @@
       loadOverview() {
         // limits is shared with the project and user pages: other scope
         const keep = !!this.s.limits.data && this.s.limits.data.scope === 'platform';
-        const all = [this.fetch('overview', '/overview', true), this.fetch('health', '/health', true), this.fetch('limits', '/limits', keep), this.fetch('outliers', '/usage/outliers', true), this.fetch('portal', '/portal', true), this.loadNodes()];
+        const all = [this.fetch('overview', '/overview', true), this.fetch('health', '/health', true), this.fetch('limits', '/limits', keep), this.fetch('outliers', '/usage/outliers', true), this.fetch('portal', '/portal', true), this.loadNodes(), this.loadBackups()];
         Promise.all(all).then(() => { this.overviewAt = new Date(); });
       },
       // a Glue without servers has no such endpoint: that is not an error
       loadNodes() { return this.fetch('nodes', '/nodes', true).then(() => { this.s.nodes.error = ''; }); },
+      // nor has one without control plane (or an older one) backups
+      loadBackups() {
+        return this.fetch('backups', '/backups', true).then((d) => { if (!d && this.s.backups.error === t('errors.control_plane_off')) this.s.backups.error = ''; });
+      },
+      backupName,
       loadProject() {
         const id = this.route.id;
         this.loadNodes();
@@ -935,6 +940,7 @@
   }
 
   // item of XaLib.attention -> what a row shows
+  function backupName(name) { return t.maybe('backups.names.' + name) || t('backups.server', { name }); }
   function attentionRow(a) {
     const project = a.project && L.buildHash('projects/' + enc(a.project));
     const row = { level: a.level, badge: { danger: 'hola-badge--danger', warning: 'hola-badge--warning' }[a.level] || 'hola-badge--info', name: a.name || '', nameHref: a.name ? project : '', tag: '', lines: [], href: '', link: '' };
@@ -953,6 +959,13 @@
       case 'unchecked': row.lines = [t('attention.unchecked', { source: t.maybe('attention.sources.' + a.source) || a.source, error: a.error })]; break;
       case 'source': row.lines = [t('attention.source', { service: service(a.service) + (a.node ? ' (' + a.node + ')' : ''), detail: a.detail === 'unsupported' ? t('resources.unsupported') : a.detail })]; break;
       case 'glue': row.lines = [t('attention.glue', { check: a.check, detail: a.detail || t('errors.noDetail') })]; break;
+      case 'backup': {
+        const b = a.backup;
+        row.name = t('backups.of', { name: backupName(b.name) });
+        row.lines = [b.status === 'late' ? t('backups.lateText') : t('backups.failedText', { date: L.date(b.at), error: b.error || t('errors.noDetail') }),
+          b.last_ok ? t('backups.lastGood', { date: L.date(b.last_ok) }) : t('backups.never')];
+        break;
+      }
       case 'service': row.lines = [t('attention.service', { service: service(a.service) + (a.node ? ' (' + a.node + ')' : ''), detail: a.detail })]; if (project) link(project, 'open'); break;
       case 'leftover': row.lines = [t('attention.leftover.' + a.state, { n: tn('attention.apps', a.active), service: service(a.service) })]; if (a.state === 'unknown') row.nameHref = ''; break;
       case 'over': case 'near': row.tag = t('attention.' + a.kind); row.lines = rows(a.rows); link(project, 'adjust'); shared('users/', 'adjust'); break;

@@ -194,6 +194,12 @@
     const out = [];
     const failed = (kind, s) => { if (s.error) out.push({ level: 'warning', kind: 'unchecked', source: kind, error: s.error }); };
     failed('health', src.health); failed('limits', src.limits); failed('outliers', src.outliers); failed('overview', src.overview);
+    if (src.backups) {
+      failed('backups', src.backups);
+      for (const b of (src.backups.data && src.backups.data.items) || []) {
+        if (b.status !== 'ok') out.push({ level: 'danger', kind: 'backup', backup: b });
+      }
+    }
 
     const health = src.health.data;
     if (health) {
