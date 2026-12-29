@@ -35,7 +35,7 @@
 
   function date(s) {
     if (!s) return '—';
-    const d = new Date(s);
+    const d = new Date(s > 1e15 ? s / 1e6 : s); // moves have nanoseconds
     return isNaN(d) ? '—' : dateFmt.format(d);
   }
   function day(s) {
