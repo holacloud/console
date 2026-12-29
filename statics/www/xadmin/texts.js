@@ -41,11 +41,11 @@
       actions: 'Últimas acciones', noActions: 'Todavía no hay acciones registradas.',
     },
     servers: {
-      title: 'Servidores', one: 'Servidor', main: 'principal', mainHint: 'Aquí está lo que comparten todos: usuarios, proyectos, config y las webs', isNew: 'recibe los proyectos nuevos', sendNew: 'Enviar aquí los nuevos',
+      title: 'Servidores', one: 'Servidor', main: 'principal', mainHint: 'Aquí está lo que comparten todos: usuarios, proyectos, config y las webs', isNew: 'recibe las cuentas nuevas', sendNew: 'Enviar aquí las cuentas nuevas',
       projects: ['{n} proyecto', '{n} proyectos'], unknown: '{n} en un servidor que Glue no conoce: sus peticiones fallan.',
       hint: 'Cada proyecto vive entero en un servidor. Sus dueños no lo ven.',
-      newDialog: { title: '¿Crear los proyectos nuevos en «{name}»?', text: 'Los proyectos que ya existen se quedan donde están.', confirm: 'Enviar aquí los nuevos', done: 'Los proyectos nuevos se crearán en «{name}».' },
-      move: { button: 'Cambiar', title: 'Cambiar de servidor «{name}»', text: 'Solo se puede si el proyecto está vacío: sin aplicaciones, bases de datos, archivos, lambdas, colas ni nada más. Los logs anteriores no se llevan al nuevo servidor.', label: 'Servidor nuevo', confirm: 'Cambiar', done: '«{name}» vive ahora en «{server}».', noop: '«{name}» ya estaba en «{server}».' },
+      newDialog: { title: '¿Enviar las cuentas nuevas a «{name}»?', text: 'Afecta a quien todavía no tiene proyectos. Los demás siguen creándolos en el servidor donde ya tienen los suyos, y los proyectos que ya existen no se mueven.', confirm: 'Enviar aquí las cuentas nuevas', done: 'Las cuentas nuevas empezarán en «{name}».' },
+      move: { button: 'Cambiar', title: 'Cambiar de servidor «{name}»', text: 'Solo se puede si el proyecto está vacío: sin aplicaciones, bases de datos, archivos, lambdas, colas ni nada más. Los logs anteriores no se llevan al nuevo servidor. Los límites de la cuenta se cuentan por separado en cada servidor.', label: 'Servidor nuevo', confirm: 'Cambiar', done: '«{name}» vive ahora en «{server}».', noop: '«{name}» ya estaba en «{server}».' },
     },
     attention: {
       danger: 'grave', warning: 'revisar', info: 'aviso',
@@ -170,7 +170,7 @@
       changes: 'Solo cambios', all: 'Cambios y consultas', when: 'Fecha', result: 'Resultado', details: 'Detalles', none: 'No hay entradas.', more: 'Ver más', platform: 'Toda la plataforma', requestId: 'ID de la petición',
       results: { ok: 'hecho', noop: 'sin cambios', error: 'error' },
       actions: {
-        'project.suspend': 'Suspensión', 'project.resume': 'Reactivación', 'project.delete': 'Eliminación', 'project.restore': 'Restauración', 'project.purge': 'Borrado definitivo', 'project.node': 'Cambio de servidor', 'node.new_projects': 'Servidor de los proyectos nuevos', 'project.plan': 'Cambio de plan', 'project.limits': 'Cambio de límites',
+        'project.suspend': 'Suspensión', 'project.resume': 'Reactivación', 'project.delete': 'Eliminación', 'project.restore': 'Restauración', 'project.purge': 'Borrado definitivo', 'project.node': 'Cambio de servidor', 'node.new_projects': 'Servidor de las cuentas nuevas', 'project.plan': 'Cambio de plan', 'project.limits': 'Cambio de límites',
         'portal.approve': 'Portal: publicación', 'portal.reject': 'Portal: rechazo', 'portal.hide': 'Portal: retirada', 'portal.review': 'Portal: revisión', 'portal.feature': 'Portal: destacado', 'portal.unfeature': 'Portal: quitar de destacados',
         'user.ban': 'Bloqueo', 'user.unban': 'Desbloqueo', 'user.plan': 'Cambio de plan de la cuenta',
         'user.view': 'Consulta de usuario', 'project.view': 'Consulta de proyecto', 'project.resources.view': 'Consulta de recursos', 'usage.view': 'Consulta de uso',
