@@ -329,7 +329,8 @@
               <dd><template v-for="(h, i) in project.hosts" :key="h"><template v-if="i"> · </template><a v-if="hostURL(h) && !project.deleted" :href="hostURL(h)" target="_blank" rel="noopener noreferrer">{{ h }}</a><span v-else>{{ h }}</span></template><span v-if="!project.hosts.length">—</span></dd>
               <template v-if="servers.length && project.node && !project.system"><dt>{{ t('servers.one') }}</dt>
               <dd>{{ project.node }} <button v-if="!project.deleted && !(project.move && project.move.to)" class="hola-btn hola-btn--ghost hola-btn--sm" type="button" @click="openNode">{{ t('servers.move.button') }}</button>
-                <span v-for="c in (project.move && project.move.old_copies) || []" :key="c.node" class="hola-hint" style="display: block; margin: 0;">{{ c.until / 1e6 > Date.now() ? t('servers.move.old', { server: c.node, date: date(c.until) }) : t('servers.move.cleaning', { server: c.node }) }}</span></dd></template>
+                <span v-for="c in (project.move && project.move.old_copies) || []" :key="c.node" class="hola-hint" style="display: block; margin: 0;">{{ c.until / 1e6 > Date.now() ? t('servers.move.old', { server: c.node, date: date(c.until) }) : t('servers.move.cleaning', { server: c.node }) }}</span>
+                <span v-for="x in project.dns || []" :key="x.host" class="hola-hint" style="display: block; margin: 0;">{{ t('servers.dns.' + x.state, x) }}</span></dd></template>
               <dt>{{ t('common.created') }}</dt><dd>{{ date(project.created) }}</dd>
               <dt>{{ t('projects.auth') }}</dt><dd>{{ project.auth_enabled ? t('common.yes') : t('common.no') }}</dd>
               <dt>{{ t('projects.apiKeysEnabled') }}</dt><dd>{{ project.api_keys_enabled ? t('common.yes') : t('common.no') }}</dd>

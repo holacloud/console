@@ -209,3 +209,7 @@ test('where the visitors come from', () => {
   assert.match(texts.t('servers.visitors.ready', { to: 'wall3', ms: 74, share: L.percent(0.8) }), /wall3.*74 ms.*80/);
   assert.match(texts.tn('servers.visitors.together', 1, { node: 'main' }), /otro proyecto/);
 });
+
+test('names in the DNS', () => {
+  for (const k of ['direct', 'creating', 'deleting', 'blocked']) assert.match(texts.t('servers.dns.' + k, { host: 'a.b', problem: 'no' }), /a\.b/);
+});

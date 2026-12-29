@@ -58,6 +58,10 @@
       title: 'Servidores', one: 'Servidor', main: 'principal', mainHint: 'Aquí está lo que comparten todos: usuarios, proyectos, config y las webs', isNew: 'recibe las cuentas nuevas', sendNew: 'Enviar aquí las cuentas nuevas',
       projects: ['{n} proyecto', '{n} proyectos'], unknown: '{n} en un servidor que Glue no conoce: sus peticiones fallan.',
       hint: 'Cada proyecto vive entero en un servidor. Sus dueños no lo ven.',
+      dns: {
+        direct: 'Las visitas de {host} entran directamente por este servidor.', creating: '{host}: preparando su registro DNS para que entre directamente.', deleting: '{host}: quitando su registro DNS.',
+        blocked: '{host} sigue entrando por el servidor principal, así que va algo más lento: {problem}',
+      },
       visitors: {
         title: 'De dónde entran', advised: 'Irían mejor en otro servidor', country: 'País', visitors: 'Visitantes', part: 'Parte', latency: 'Latencia',
         hint: 'Visitantes distintos de cada día, sumados, en los últimos {days} días. La latencia es la ida y vuelta medida hasta el servidor por el que entran. El país es aproximado y no se guarda ninguna dirección.',
