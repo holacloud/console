@@ -283,7 +283,17 @@
               <h2 style="margin: 0;">{{ project.name || project.id }}</h2>
               <span v-if="project.deleted" class="hola-badge hola-badge--danger">{{ t('projects.isDeleted') }}</span>
               <span v-if="project.suspended" class="hola-badge hola-badge--warning">{{ t('projects.isSuspended') }}</span>
+              <span v-if="project.move && project.move.to" class="hola-badge hola-badge--info">{{ t('servers.move.badge') }}</span>
               <span v-if="project.system" class="hola-badge hola-badge--info">{{ t('common.system') }}</span>
+            </div>
+            <div v-if="project.move && project.move.to" class="hola-alert hola-alert--info" role="status">
+              <p><strong>{{ t('servers.move.now', { server: project.move.to }) }}</strong></p>
+              <p>{{ project.move.step ? t('servers.move.step', { service: service(project.move.step), date: date(project.move.at) }) : t('servers.move.waiting') }}</p>
+              <p><button class="hola-btn hola-btn--sm" type="button" @click="openCancelMove">{{ t('servers.move.cancel') }}</button></p>
+            </div>
+            <div v-else-if="project.move && !project.deleted && moveFailure(project.move.last)" class="hola-alert hola-alert--warning">
+              <p>{{ t('servers.move.failed', { server: project.move.last.to, date: date(project.move.last.at) }) }}</p>
+              <p>{{ t('servers.move.reason', { error: moveFailure(project.move.last) }) }}</p>
             </div>
             <div v-if="project.suspended && project.suspension" class="hola-alert hola-alert--warning">
               <p><strong>{{ t('projects.suspendedTitle') }}</strong> {{ t('projects.suspendedEffects') }}</p>
@@ -307,7 +317,8 @@
               <dt>{{ t('projects.hosts') }}</dt>
               <dd><template v-for="(h, i) in project.hosts" :key="h"><template v-if="i"> · </template><a v-if="hostURL(h) && !project.deleted" :href="hostURL(h)" target="_blank" rel="noopener noreferrer">{{ h }}</a><span v-else>{{ h }}</span></template><span v-if="!project.hosts.length">—</span></dd>
               <template v-if="servers.length && project.node && !project.system"><dt>{{ t('servers.one') }}</dt>
-              <dd>{{ project.node }} <button v-if="!project.deleted" class="hola-btn hola-btn--ghost hola-btn--sm" type="button" @click="openNode">{{ t('servers.move.button') }}</button></dd></template>
+              <dd>{{ project.node }} <button v-if="!project.deleted && !(project.move && project.move.to)" class="hola-btn hola-btn--ghost hola-btn--sm" type="button" @click="openNode">{{ t('servers.move.button') }}</button>
+                <span v-for="c in (project.move && project.move.old_copies) || []" :key="c.node" class="hola-hint" style="display: block; margin: 0;">{{ c.until / 1e6 > Date.now() ? t('servers.move.old', { server: c.node, date: date(c.until) }) : t('servers.move.cleaning', { server: c.node }) }}</span></dd></template>
               <dt>{{ t('common.created') }}</dt><dd>{{ date(project.created) }}</dd>
               <dt>{{ t('projects.auth') }}</dt><dd>{{ project.auth_enabled ? t('common.yes') : t('common.no') }}</dd>
               <dt>{{ t('projects.apiKeysEnabled') }}</dt><dd>{{ project.api_keys_enabled ? t('common.yes') : t('common.no') }}</dd>
@@ -745,11 +756,14 @@
 
         <template v-else-if="dialog.kind === 'node'">
           <p>{{ t('servers.move.text') }}</p>
+          <p class="hola-alert hola-alert--warning">{{ t('servers.move.stop') }}</p>
+          <p class="hola-small">{{ t('servers.move.limits') }}</p>
           <div class="hola-field"><label class="hola-label" for="node-select">{{ t('servers.move.label') }}</label>
             <select id="node-select" class="hola-select" v-model="dialog.node"><option v-for="n in dialog.options" :key="n" :value="n">{{ n }}</option></select></div>
+          <div v-if="dialog.askForce" class="hola-field"><label class="xa-check"><input type="checkbox" v-model="dialog.force" />{{ t('servers.move.force') }}</label><p class="hola-hint">{{ t('servers.move.forceHint') }}</p></div>
         </template>
 
-        <template v-else-if="dialog.kind === 'reset' || dialog.kind === 'portal' || dialog.kind === 'newProjects'"><p>{{ dialog.text }}</p></template>
+        <template v-else-if="dialog.kind === 'reset' || dialog.kind === 'portal' || dialog.kind === 'newProjects' || dialog.kind === 'cancelMove'"><p>{{ dialog.text }}</p></template>
 
         <template v-else-if="dialog.kind === 'plan'">
           <div class="hola-field">

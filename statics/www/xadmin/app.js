@@ -54,7 +54,7 @@
     { id: 'overview', href: '#/' }, { id: 'projects', href: '#/projects' }, { id: 'users', href: '#/users' },
     { id: 'portal', href: '#/portal' }, { id: 'plans', href: '#/plans' }, { id: 'usage', href: '#/usage' }, { id: 'audit', href: '#/audit' }, { id: 'store', href: '#/store' },
   ];
-  const AUDIT_ACTIONS = ['portal.approve', 'portal.reject', 'portal.hide', 'portal.review', 'portal.feature', 'portal.unfeature', 'project.plan', 'project.limits', 'project.suspend', 'project.resume', 'project.delete', 'project.restore', 'project.purge', 'project.node', 'node.new_projects', 'user.plan', 'user.ban', 'user.unban', 'project.view', 'project.resources.view', 'user.view', 'usage.view', 'control_plane.view'];
+  const AUDIT_ACTIONS = ['portal.approve', 'portal.reject', 'portal.hide', 'portal.review', 'portal.feature', 'portal.unfeature', 'project.plan', 'project.limits', 'project.suspend', 'project.resume', 'project.delete', 'project.restore', 'project.purge', 'project.node', 'project.move', 'project.move_cancel', 'project.moved', 'node.new_projects', 'user.plan', 'user.ban', 'user.unban', 'project.view', 'project.resources.view', 'user.view', 'usage.view', 'control_plane.view'];
   const PROJECT_STATES = {
     '': { deleted: 'exclude', system: 'exclude' }, suspended: { deleted: 'exclude', suspended: 'only' },
     deleted: { deleted: 'only' }, system: { system: 'only' }, all: {},
@@ -615,6 +615,7 @@
         this.fetch('project', '/projects/' + enc(id), keep).then((p) => {
           if (!p) return;
           this.title(p.name || p.id);
+          this.followMove(p);
           this.loadPlan();
           this.loadResources();
         });
@@ -797,9 +798,26 @@
           rows, focus: key, focusExpires: expires, expiry: expires ? 'date' : 'never', date: expires ? isoDay(new Date(expires)) : '',
         }));
       },
+      // --- moves between servers
+      moveFailure(last) { return !last || !last.error || last.error === 'cancelled' ? '' : /keys of their own/.test(last.error) ? t('servers.move.keys') : last.error; },
+      openCancelMove() {
+        const x = this.target();
+        this.open(Object.assign(x, { kind: 'cancelMove', title: t('servers.move.cancelTitle', { name: x.name }), text: t('servers.move.cancelText'), submit: t('servers.move.cancel') }));
+      },
+      // follow a move until it ends
+      followMove(p) {
+        clearTimeout(this.moveTimer);
+        if (!p || !p.move || !(p.move.to || (p.move.old_copies || []).some((c) => c.until / 1e6 < Date.now()))) return;
+        this.moveTimer = setTimeout(() => {
+          if (this.route.name !== 'project' || this.route.id !== p.id) return;
+          this.fetch('project', '/projects/' + enc(p.id), true).then((now) => {
+            if (p.move.to && now && !(now.move && now.move.to)) this.load(); else this.followMove(now || p);
+          });
+        }, 2500);
+      },
       openNode() {
         const x = this.target(), current = this.project.node;
-        this.open(Object.assign(x, { kind: 'node', current, node: '', title: t('servers.move.title', { name: x.name }), submit: t('servers.move.confirm'), options: this.servers.filter((n) => n.id !== current).map((n) => n.id) }));
+        this.open(Object.assign(x, { kind: 'node', current, node: '', force: false, askForce: !!(this.project.move && this.project.move.last && /keys of their own/.test(this.project.move.last.error || '')), title: t('servers.move.title', { name: x.name }), submit: t('servers.move.confirm'), options: this.servers.filter((n) => n.id !== current).map((n) => n.id) }));
         this.dialog.node = this.dialog.options[0];
       },
       openNew(n) {
@@ -859,9 +877,14 @@
             break;
           }
           case 'node':
-            path = base + '/node';
+            path = base + '/move';
             body.confirm = d.node;
-            done = (res) => t('servers.move.' + (res.changed ? 'done' : 'noop'), { name: d.name, server: d.node });
+            if (d.force) body.force = true;
+            done = (res) => t('servers.move.' + (res.changed ? 'started' : 'noop'), { name: d.name, server: d.node });
+            break;
+          case 'cancelMove':
+            path = base + '/move/cancel';
+            done = () => t('servers.move.cancelled', { name: d.name });
             break;
           case 'newProjects':
             path = '/nodes/' + enc(d.id) + '/new-projects';
