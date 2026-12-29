@@ -5,6 +5,11 @@
   const MESSAGES = {
     title: 'Administración',
     nav: { label: 'Secciones de administración', overview: 'Resumen', projects: 'Proyectos', users: 'Usuarios', portal: 'Portal', plans: 'Planes', usage: 'Uso', audit: 'Auditoría', store: 'Almacén interno', search: 'Búsqueda' },
+    backups: {
+      title: 'Copias de seguridad', hint: 'La fecha es la de la última copia buena.', server: 'Servidor {name}', names: { main: 'Servidor principal', 'control-plane': 'Almacén interno' },
+      ok: 'Al día', failed: 'Ha fallado', late: 'Atrasada', never: 'Todavía no hay ninguna copia buena.',
+      of: 'Copia de seguridad: {name}', lateText: 'No se está haciendo: hace demasiado de la última.', failedText: 'La copia del {date} ha fallado: {error}', lastGood: 'Última copia buena: {date}.',
+    },
     store: {
       hint: 'El kvnode interno de la plataforma: de aquí leen todos los servidores los proyectos, dominios y claves. Solo lectura: los cambios se hacen en cada proyecto. Los secretos no se muestran.',
       ready: 'Al día', notReady: 'Sin conexión', readyText: 'Responde el Glue «{id}». Último contacto con el almacén hace {n} s.', notReadyText: 'El Glue «{id}» no recibe cambios del almacén. Sigue sirviendo con lo último que recibió.',
@@ -59,7 +64,7 @@
     attention: {
       danger: 'grave', warning: 'revisar', info: 'aviso',
       unchecked: 'No se ha podido comprobar: {source}. {error}',
-      sources: { portal: 'el portal', health: 'el estado de los servicios', limits: 'los límites de los proyectos', outliers: 'el uso', overview: 'el estado de proyectos y usuarios', quotas: 'las cuotas mensuales', users: 'los usuarios', plans: 'los planes', audit: 'la auditoría' },
+      sources: { portal: 'el portal', health: 'el estado de los servicios', limits: 'los límites de los proyectos', outliers: 'el uso', overview: 'el estado de proyectos y usuarios', backups: 'las copias de seguridad', quotas: 'las cuotas mensuales', users: 'los usuarios', plans: 'los planes', audit: 'la auditoría' },
       source: '{service} no ha dado su consumo, así que no se sabe quién está cerca de sus límites ({detail}).',
       glue: 'Glue no está listo: {check} ({detail}).', service: 'El servicio «{service}» falla: {detail}.',
       over: 'por encima del límite', near: 'al límite o cerca', quota: 'cuota mensual (hoy no corta nada)',

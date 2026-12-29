@@ -192,3 +192,12 @@ test('internal store: hidden values and names', () => {
     assert.notEqual(texts.t('store.names.cp.' + c), 'store.names.cp.' + c);
   }
 });
+
+test('backups that need attention', () => {
+  const none = { data: null, error: '' };
+  const src = (backups) => ({ health: none, limits: none, outliers: none, overview: none, backups });
+  const items = ['ok', 'failed', 'late'].map((status) => ({ name: status, status }));
+  assert.deepEqual(L.attention(src({ data: { items }, error: '' }), 0).map((a) => a.kind + ':' + a.level + ':' + a.backup.status), ['backup:danger:failed', 'backup:danger:late']);
+  assert.deepEqual(L.attention(src({ data: null, error: 'x' }), 0).map((a) => a.kind + ':' + a.source), ['unchecked:backups']);
+  for (const k of ['ok', 'failed', 'late', 'names.main', 'names.control-plane']) assert.notEqual(texts.t('backups.' + k), 'backups.' + k);
+});
