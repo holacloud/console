@@ -31,6 +31,7 @@ test('what a person types', () => {
   assert.equal(L.parseInput(' 2.25 ', cpu, 'millicores'), 2250);
   assert.equal(L.parseInput('20', 'run.max_image_bytes_per_container', 'bytes'), 20e9);
   assert.equal(L.parseInput('2', 'run.max_config_file_bytes', 'bytes'), 2097152);
+  assert.equal(L.parseInput('50', 'kvnode.max_storage_bytes', 'bytes'), 50e6);
   for (const bad of ['', '0', '-1', '1e3', 'dos', '1,2,3', null]) assert.ok(Number.isNaN(L.parseInput(bad, 'run.max_containers', 'count')), String(bad));
   assert.equal(L.toInput(2250, cpu, 'millicores'), '2,25');
 });

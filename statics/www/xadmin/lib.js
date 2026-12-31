@@ -28,6 +28,8 @@
     'run.max_startup_timeout_seconds': { label: 'Tiempo de arranque' },
     'run.allowed_backup_schedules': { label: 'Frecuencias de copia de seguridad' },
     'run.max_backups_keep': { label: 'Copias de seguridad conservadas' },
+    'kvnode.max_storage_bytes': { label: 'Datos de clave-valor', main: true, input: 'MB' },
+    'kvnode.max_collections': { label: 'Colecciones de clave-valor', main: true },
   };
   const SCHEDULES = { off: 'sin copias', hourly: 'cada hora', daily: 'diaria', weekly: 'semanal', monthly: 'mensual' };
 
@@ -70,7 +72,8 @@
   function inputUnit(key, unit) {
     switch (unit) {
       case 'millicores': return { unit: 'núcleos', factor: 1000, step: 0.25 };
-      case 'bytes': return LIMITS[key] && LIMITS[key].input === 'MiB' ? { unit: 'MiB', factor: 1048576, step: 1 } : { unit: 'GB', factor: 1e9, step: 1 };
+      case 'bytes': if (LIMITS[key] && LIMITS[key].input === 'MB') return { unit: 'MB', factor: 1e6, step: 10 };
+        return LIMITS[key] && LIMITS[key].input === 'MiB' ? { unit: 'MiB', factor: 1048576, step: 1 } : { unit: 'GB', factor: 1e9, step: 1 };
       case 'MiB': return { unit: 'MiB', factor: 1, step: 256 };
       case 's': return { unit: 's', factor: 1, step: 60 };
     }

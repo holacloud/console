@@ -159,7 +159,7 @@
       props: { rows: Array, editable: Boolean }, emits: ['raise', 'reset'],
       computed: {
         groups() {
-          return [{ id: 'account', title: t('plan.perAccount') }, { id: 'app', title: t('plan.perApp') }]
+          return [{ id: 'account', title: t('plan.perAccount') }, { id: 'app', title: t('plan.perApp') }, { id: 'project', title: t('plan.perProject') }]
             .map((g) => Object.assign(g, { rows: this.rows.filter((r) => r.scope === g.id) })).filter((g) => g.rows.length);
         },
       },
@@ -420,7 +420,8 @@
         const more = rows.filter((r) => !main(r));
         return [
           { id: 'account', title: t('plan.raiseDialog.accountGroup'), hint: t('plan.raiseDialog.accountHint'), rows: rows.filter((r) => main(r) && r.scope === 'account') },
-          { id: 'app', title: t('plan.raiseDialog.appGroup'), rows: rows.filter((r) => main(r) && r.scope !== 'account') },
+          { id: 'app', title: t('plan.raiseDialog.appGroup'), rows: rows.filter((r) => main(r) && r.scope === 'app') },
+          { id: 'project', title: t('plan.raiseDialog.projectGroup'), rows: rows.filter((r) => main(r) && r.scope === 'project') },
           { id: 'more', title: t('plan.raiseDialog.more'), rows: more, open: more.some((r) => r.initial !== undefined) },
         ].filter((g) => g.rows.length);
       },
