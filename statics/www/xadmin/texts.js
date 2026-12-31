@@ -17,7 +17,7 @@
       instances: 'Glues en marcha', instanceReady: 'Listo', instanceNotReady: 'No listo', seen: 'visto {date}', started: 'arrancó {date}',
       collections: 'Colecciones', collection: 'Colección', records: 'Registros', size: 'Tamaño', key: 'Clave', name: 'Nombre', version: 'Versión', value: 'Contenido',
       search: 'Buscar por clave o nombre', none: 'Ningún registro coincide.', empty: 'Sin registros.', notFound: 'Ese registro ya no existe.', openProject: 'Abrir el proyecto', hidden: '(oculto)', readOnly: 'Solo lectura',
-      names: { 'cp.projects': 'Proyectos', 'cp.hosts': 'Dominios', 'cp.apikeys': 'Claves de API', 'cp.instances': 'Glues', 'cp.meta': 'Ajustes', 'cp.revocations': 'Sesiones revocadas', 'cp.certs': 'Certificados', 'cp.locks': 'Bloqueos' },
+      names: { 'cp.projects': 'Proyectos', 'cp.hosts': 'Dominios', 'cp.apikeys': 'Claves de API', 'cp.instances': 'Glues', 'cp.config': 'Configuración y secretos', 'cp.meta': 'Ajustes', 'cp.revocations': 'Sesiones revocadas', 'cp.certs': 'Certificados', 'cp.locks': 'Bloqueos' },
     },
     access: {
       signedOutTitle: 'Inicia sesión', signedOutText: 'La administración de la plataforma necesita una sesión de administrador.', login: 'Iniciar sesión',
